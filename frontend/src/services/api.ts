@@ -1,9 +1,13 @@
 import axios from "axios";
 
 let rawBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
-if (rawBaseUrl && !rawBaseUrl.endsWith("/")) {
-  rawBaseUrl += "/";
+if (rawBaseUrl.endsWith("/")) {
+  rawBaseUrl = rawBaseUrl.slice(0, -1);
 }
+if (!rawBaseUrl.endsWith("/api/v1")) {
+  rawBaseUrl += "/api/v1";
+}
+rawBaseUrl += "/";
 const API_BASE_URL = rawBaseUrl;
 
 export const axiosInstance = axios.create({
