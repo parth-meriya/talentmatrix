@@ -120,12 +120,6 @@ export default function LoginPage() {
             {submitting ? "Signing In..." : "Access Dashboard"}
           </button>
         </form>
-
-        <div className="text-center mt-6 text-xs text-slate-500">
-          Demo Student: <span className="text-slate-400 font-mono">EN101 / password123</span>
-          <br />
-          Demo Faculty: <span className="text-slate-400 font-mono">inst_admin@technology.edu / admin123</span>
-        </div>
       </div>
     </div>
   );
