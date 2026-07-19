@@ -67,6 +67,7 @@ axiosInstance.interceptors.response.use(
       }
 
       try {
+        // Resolve relative to root for refresh to bypass interceptor overrides
         const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
           refresh_token: refreshToken,
         });
@@ -105,46 +106,46 @@ axiosInstance.interceptors.response.use(
 );
 
 export const api = {
-  // Auth
+  // Auth (Paths modified to remove leading slashes for correct baseURL resolution)
   login: async (data: { email?: string; enrollment_number?: string; password: string }) => {
-    const res = await axiosInstance.post("/auth/login", data);
+    const res = await axiosInstance.post("auth/login", data);
     return res.data;
   },
   
   logout: async (email: string) => {
-    const res = await axiosInstance.post(`/auth/logout?email=${encodeURIComponent(email)}`);
+    const res = await axiosInstance.post(`auth/logout?email=${encodeURIComponent(email)}`);
     return res.data;
   },
   
   refreshToken: async (refreshToken: string) => {
-    const res = await axiosInstance.post("/auth/refresh", { refresh_token: refreshToken });
+    const res = await axiosInstance.post("auth/refresh", { refresh_token: refreshToken });
     return res.data;
   },
 
   // Student portal
   getStudentProfile: async () => {
-    const res = await axiosInstance.get("/students/profile");
+    const res = await axiosInstance.get("students/profile");
     return res.data;
   },
   
   updateStudentProfile: async (data: any) => {
-    const res = await axiosInstance.put("/students/profile", data);
+    const res = await axiosInstance.put("students/profile", data);
     return res.data;
   },
   
   getPlacementRecommendations: async () => {
-    const res = await axiosInstance.get("/students/recommendations");
+    const res = await axiosInstance.get("students/recommendations");
     return res.data;
   },
   
   getStudentScores: async () => {
-    const res = await axiosInstance.get("/students/scores");
+    const res = await axiosInstance.get("students/scores");
     return res.data;
   },
 
   // Resumes
   uploadResume: async (formData: FormData) => {
-    const res = await axiosInstance.post("/resumes/upload", formData, {
+    const res = await axiosInstance.post("resumes/upload", formData, {
       headers: {
         "Content-Type": "multipart/form-data",
       },
@@ -153,13 +154,13 @@ export const api = {
   },
   
   getResumeHistory: async () => {
-    const res = await axiosInstance.get("/resumes/history");
+    const res = await axiosInstance.get("resumes/history");
     return res.data;
   },
 
   // Institute Management
   importStudentsCSV: async (formData: FormData) => {
-    const res = await axiosInstance.post("/institutes/students/import", formData, {
+    const res = await axiosInstance.post("institutes/students/import", formData, {
       headers: {
         "Content-Type": "multipart/form-data",
       },
@@ -168,12 +169,12 @@ export const api = {
   },
   
   getInstituteStudents: async () => {
-    const res = await axiosInstance.get("/institutes/students");
+    const res = await axiosInstance.get("institutes/students");
     return res.data;
   },
   
   downloadStudentReport: async (format: string): Promise<Blob> => {
-    const res = await axiosInstance.get(`/institutes/reports/download?format=${format}`, {
+    const res = await axiosInstance.get(`institutes/reports/download?format=${format}`, {
       responseType: "blob",
     });
     return res.data;
@@ -181,60 +182,60 @@ export const api = {
 
   // Assessments
   createAssessment: async (data: any) => {
-    const res = await axiosInstance.post("/assessments/create", data);
+    const res = await axiosInstance.post("assessments/create", data);
     return res.data;
   },
   
   getAssessmentsList: async () => {
-    const res = await axiosInstance.get("/assessments/list");
+    const res = await axiosInstance.get("assessments/list");
     return res.data;
   },
   
   getAssessmentDetail: async (id: number) => {
-    const res = await axiosInstance.get(`/assessments/detail/${id}`);
+    const res = await axiosInstance.get(`assessments/detail/${id}`);
     return res.data;
   },
   
   submitAssessmentAnswers: async (id: number, answers: any) => {
-    const res = await axiosInstance.post(`/assessments/submit/${id}`, { answers });
+    const res = await axiosInstance.post(`assessments/submit/${id}`, { answers });
     return res.data;
   },
 
   // Analytics
   getInstituteAnalytics: async () => {
-    const res = await axiosInstance.get("/analytics/institute");
+    const res = await axiosInstance.get("analytics/institute");
     return res.data;
   },
   
   getPlatformAnalytics: async () => {
-    const res = await axiosInstance.get("/analytics/platform");
+    const res = await axiosInstance.get("analytics/platform");
     return res.data;
   },
 
   // Super Admin
   createInstitute: async (data: any) => {
-    const res = await axiosInstance.post("/admin/institutes", data);
+    const res = await axiosInstance.post("admin/institutes", data);
     return res.data;
   },
   
   getAllInstitutes: async () => {
-    const res = await axiosInstance.get("/admin/institutes");
+    const res = await axiosInstance.get("admin/institutes");
     return res.data;
   },
   
   getSystemLogs: async () => {
-    const res = await axiosInstance.get("/admin/logs");
+    const res = await axiosInstance.get("admin/logs");
     return res.data;
   },
 
   // Notifications
   getUserNotifications: async () => {
-    const res = await axiosInstance.get("/notifications");
+    const res = await axiosInstance.get("notifications");
     return res.data;
   },
   
   markNotificationAsRead: async (id: number) => {
-    const res = await axiosInstance.post(`/notifications/read/${id}`);
+    const res = await axiosInstance.post(`notifications/read/${id}`);
     return res.data;
   }
 };
