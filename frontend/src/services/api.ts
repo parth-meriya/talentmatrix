@@ -1,0 +1,240 @@
+import axios from "axios";
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+
+export const axiosInstance = axios.create({
+  baseURL: API_BASE_URL,
+});
+
+// Request Interceptor: Attach current token to headers
+axiosInstance.interceptors.request.use(
+  (config) => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("tm_token") : null;
+    if (token) {
+      config.headers["Authorization"] = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// Queue for pending retries during token refreshes
+let isRefreshing = false;
+let failedQueue: any[] = [];
+
+const processQueue = (error: any, token: string | null = null) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
+// Response Interceptor: Catch 401s and execute automatic refresh flows
+axiosInstance.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+    
+    // Intercept 401 Unauthorized status errors
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        })
+          .then((token) => {
+            originalRequest.headers["Authorization"] = "Bearer " + token;
+            return axiosInstance(originalRequest);
+          })
+          .catch((err) => Promise.reject(err));
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
+      const refreshToken = typeof window !== "undefined" ? localStorage.getItem("tm_refresh_token") : null;
+      if (!refreshToken) {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("tm_token");
+          localStorage.removeItem("tm_refresh_token");
+          localStorage.removeItem("tm_user");
+          window.location.href = "/login";
+        }
+        return Promise.reject(error);
+      }
+
+      try {
+        const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+          refresh_token: refreshToken,
+        });
+        
+        const { access_token, refresh_token: new_refresh_token } = response.data;
+        
+        if (typeof window !== "undefined") {
+          localStorage.setItem("tm_token", access_token);
+          localStorage.setItem("tm_refresh_token", new_refresh_token);
+        }
+
+        axiosInstance.defaults.headers.common["Authorization"] = "Bearer " + access_token;
+        originalRequest.headers["Authorization"] = "Bearer " + access_token;
+
+        processQueue(null, access_token);
+        isRefreshing = false;
+        return axiosInstance(originalRequest);
+      } catch (refreshError) {
+        processQueue(refreshError, null);
+        isRefreshing = false;
+        
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("tm_token");
+          localStorage.removeItem("tm_refresh_token");
+          localStorage.removeItem("tm_user");
+          window.location.href = "/login";
+        }
+        return Promise.reject(refreshError);
+      }
+    }
+    
+    // Parse error response payload
+    const detail = error.response?.data?.detail || "Request failed";
+    return Promise.reject(new Error(detail));
+  }
+);
+
+export const api = {
+  // Auth
+  login: async (data: { email?: string; enrollment_number?: string; password: string }) => {
+    const res = await axiosInstance.post("/auth/login", data);
+    return res.data;
+  },
+  
+  logout: async (email: string) => {
+    const res = await axiosInstance.post(`/auth/logout?email=${encodeURIComponent(email)}`);
+    return res.data;
+  },
+  
+  refreshToken: async (refreshToken: string) => {
+    const res = await axiosInstance.post("/auth/refresh", { refresh_token: refreshToken });
+    return res.data;
+  },
+
+  // Student portal
+  getStudentProfile: async () => {
+    const res = await axiosInstance.get("/students/profile");
+    return res.data;
+  },
+  
+  updateStudentProfile: async (data: any) => {
+    const res = await axiosInstance.put("/students/profile", data);
+    return res.data;
+  },
+  
+  getPlacementRecommendations: async () => {
+    const res = await axiosInstance.get("/students/recommendations");
+    return res.data;
+  },
+  
+  getStudentScores: async () => {
+    const res = await axiosInstance.get("/students/scores");
+    return res.data;
+  },
+
+  // Resumes
+  uploadResume: async (formData: FormData) => {
+    const res = await axiosInstance.post("/resumes/upload", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    return res.data;
+  },
+  
+  getResumeHistory: async () => {
+    const res = await axiosInstance.get("/resumes/history");
+    return res.data;
+  },
+
+  // Institute Management
+  importStudentsCSV: async (formData: FormData) => {
+    const res = await axiosInstance.post("/institutes/students/import", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    return res.data;
+  },
+  
+  getInstituteStudents: async () => {
+    const res = await axiosInstance.get("/institutes/students");
+    return res.data;
+  },
+  
+  downloadStudentReport: async (format: string): Promise<Blob> => {
+    const res = await axiosInstance.get(`/institutes/reports/download?format=${format}`, {
+      responseType: "blob",
+    });
+    return res.data;
+  },
+
+  // Assessments
+  createAssessment: async (data: any) => {
+    const res = await axiosInstance.post("/assessments/create", data);
+    return res.data;
+  },
+  
+  getAssessmentsList: async () => {
+    const res = await axiosInstance.get("/assessments/list");
+    return res.data;
+  },
+  
+  getAssessmentDetail: async (id: number) => {
+    const res = await axiosInstance.get(`/assessments/detail/${id}`);
+    return res.data;
+  },
+  
+  submitAssessmentAnswers: async (id: number, answers: any) => {
+    const res = await axiosInstance.post(`/assessments/submit/${id}`, { answers });
+    return res.data;
+  },
+
+  // Analytics
+  getInstituteAnalytics: async () => {
+    const res = await axiosInstance.get("/analytics/institute");
+    return res.data;
+  },
+  
+  getPlatformAnalytics: async () => {
+    const res = await axiosInstance.get("/analytics/platform");
+    return res.data;
+  },
+
+  // Super Admin
+  createInstitute: async (data: any) => {
+    const res = await axiosInstance.post("/admin/institutes", data);
+    return res.data;
+  },
+  
+  getAllInstitutes: async () => {
+    const res = await axiosInstance.get("/admin/institutes");
+    return res.data;
+  },
+  
+  getSystemLogs: async () => {
+    const res = await axiosInstance.get("/admin/logs");
+    return res.data;
+  },
+
+  // Notifications
+  getUserNotifications: async () => {
+    const res = await axiosInstance.get("/notifications");
+    return res.data;
+  },
+  
+  markNotificationAsRead: async (id: number) => {
+    const res = await axiosInstance.post(`/notifications/read/${id}`);
+    return res.data;
+  }
+};

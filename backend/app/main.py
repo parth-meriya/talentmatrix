@@ -1,0 +1,57 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from app.core.config import settings
+from app.core.database import Base, engine
+import os
+
+# Build database tables dynamically on start
+import app.models
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI(
+    title=settings.PROJECT_NAME,
+    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    docs_url=f"{settings.API_V1_STR}/docs",
+    redoc_url=f"{settings.API_V1_STR}/redoc"
+)
+
+# CORS Policy configuration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allows all origins for clean cross-domain API calls
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Mount files server downloads dir
+os.makedirs("static/resumes", exist_ok=True)
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+# Include routers
+from app.api.auth import router as auth_router
+from app.api.student import router as student_router
+from app.api.institute import router as institute_router
+from app.api.resume import router as resume_router
+from app.api.assessment import router as assessment_router
+from app.api.analytics import router as analytics_router
+from app.api.admin import router as admin_router
+from app.api.notifications import router as notifications_router
+
+app.include_router(auth_router, prefix=settings.API_V1_STR)
+app.include_router(student_router, prefix=settings.API_V1_STR)
+app.include_router(institute_router, prefix=settings.API_V1_STR)
+app.include_router(resume_router, prefix=settings.API_V1_STR)
+app.include_router(assessment_router, prefix=settings.API_V1_STR)
+app.include_router(analytics_router, prefix=settings.API_V1_STR)
+app.include_router(admin_router, prefix=settings.API_V1_STR)
+app.include_router(notifications_router, prefix=settings.API_V1_STR)
+
+@app.get("/")
+def read_root():
+    return {
+        "status": "healthy",
+        "service": settings.PROJECT_NAME,
+        "api_docs_path": f"{settings.API_V1_STR}/docs"
+    }
