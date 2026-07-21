@@ -39,6 +39,7 @@ from app.api.analytics import router as analytics_router
 from app.api.admin import router as admin_router
 from app.api.notifications import router as notifications_router
 
+# Include routers (both with /api/v1 prefix and root fallback)
 app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(student_router, prefix=settings.API_V1_STR)
 app.include_router(institute_router, prefix=settings.API_V1_STR)
@@ -47,6 +48,16 @@ app.include_router(assessment_router, prefix=settings.API_V1_STR)
 app.include_router(analytics_router, prefix=settings.API_V1_STR)
 app.include_router(admin_router, prefix=settings.API_V1_STR)
 app.include_router(notifications_router, prefix=settings.API_V1_STR)
+
+# Root level routing fallback for non-prefixed requests
+app.include_router(auth_router)
+app.include_router(student_router)
+app.include_router(institute_router)
+app.include_router(resume_router)
+app.include_router(assessment_router)
+app.include_router(analytics_router)
+app.include_router(admin_router)
+app.include_router(notifications_router)
 
 @app.get("/")
 def read_root():
