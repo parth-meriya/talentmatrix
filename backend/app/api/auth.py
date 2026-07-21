@@ -14,28 +14,31 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 def login(req: LoginRequest, db: Session = Depends(get_db)):
     """
     JWT authentication.
-    Supports Student login (via enrollment_number) and Admins (via email).
+    Supports flexible login by email or student enrollment number (case-insensitive & trimmed).
     """
-    user = None
-    if req.enrollment_number:
-        # Student Login: Query via student enrollment
-        student = db.query(Student).filter(Student.enrollment_number == req.enrollment_number).first()
-        if not student:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Student enrollment record not found."
-            )
-        user = student.user
-    elif req.email:
-        # Admin / Faculty Login: Query via email
-        user = db.query(User).filter(User.email == req.email).first()
-    else:
+    from sqlalchemy import func
+
+    identifier = (req.enrollment_number or req.email or "").strip().lower()
+    password = (req.password or "").strip()
+
+    if not identifier or not password:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Must provide email or enrollment number to authenticate."
+            detail="Must provide username/email/enrollment number and password."
         )
 
-    if not user or not verify_password(req.password, user.password_hash):
+    user = None
+
+    # 1. Try matching student enrollment number (case-insensitive)
+    student = db.query(Student).filter(func.lower(Student.enrollment_number) == identifier).first()
+    if student and student.user:
+        user = student.user
+
+    # 2. Try matching user email (case-insensitive) if not found by enrollment
+    if not user:
+        user = db.query(User).filter(func.lower(User.email) == identifier).first()
+
+    if not user or not verify_password(password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect username/credentials or password."
