@@ -16,11 +16,11 @@ app = FastAPI(
     redoc_url=f"{settings.API_V1_STR}/redoc"
 )
 
-# CORS Policy configuration
+# CORS Policy configuration (allow_credentials=False for wildcard origins compatibility)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows all origins for clean cross-domain API calls
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

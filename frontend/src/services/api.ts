@@ -107,8 +107,20 @@ axiosInstance.interceptors.response.use(
       }
     }
     
-    // Parse error response payload
-    const detail = error.response?.data?.detail || "Request failed";
+    // Parse error response payload cleanly
+    let detail = "Request failed";
+    if (error.response?.data?.detail) {
+      const d = error.response.data.detail;
+      if (typeof d === "string") {
+        detail = d;
+      } else if (Array.isArray(d)) {
+        detail = d.map((item: any) => item.msg || JSON.stringify(item)).join(", ");
+      } else {
+        detail = JSON.stringify(d);
+      }
+    } else if (error.message) {
+      detail = error.message;
+    }
     return Promise.reject(new Error(detail));
   }
 );
