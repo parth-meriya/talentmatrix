@@ -268,8 +268,36 @@ class MockAIProvider(AIServiceInterface):
             mock_data = self._mock_proposal(prompt)
         elif "resume" in schema_name:
             mock_data = self._mock_resume_analysis(prompt)
+        elif "question" in schema_name or "assessment" in schema_name:
+            mock_data = self._mock_questions(prompt)
         else:
             mock_data = {}
+
+    def _mock_questions(self, prompt: str = "") -> Dict[str, Any]:
+        return {
+            "questions": [
+                {
+                    "question_text": "What is the primary benefit of using FastAPI for web development?",
+                    "points": 5,
+                    "question_type": "mcq",
+                    "options": [
+                        {"option_text": "High performance with automatic OpenAPI documentation and type validation", "is_correct": True},
+                        {"option_text": "Slower execution speeds than traditional frameworks", "is_correct": False},
+                        {"option_text": "Requires manual writing of all JSON schemas", "is_correct": False}
+                    ]
+                },
+                {
+                    "question_text": "In relational databases, what does ACID stand for?",
+                    "points": 5,
+                    "question_type": "mcq",
+                    "options": [
+                        {"option_text": "Atomicity, Consistency, Isolation, Durability", "is_correct": True},
+                        {"option_text": "Array, Code, Index, Data", "is_correct": False},
+                        {"option_text": "Async, Cache, Instance, Distribution", "is_correct": False}
+                    ]
+                }
+            ]
+        }
 
     def _mock_resume_analysis(self, prompt: str = "") -> Dict[str, Any]:
         return {
