@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     # API Keys / AI Config
     OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY", None)
     GEMINI_API_KEY: Optional[str] = os.getenv("GEMINI_API_KEY", None)
+    DEEPSEEK_API_KEY: Optional[str] = os.getenv("DEEPSEEK_API_KEY", None)
+    CLAUDE_API_KEY: Optional[str] = os.getenv("CLAUDE_API_KEY", None)
 
     # Rate Limiting
     RATE_LIMIT_PER_MINUTE: int = 60

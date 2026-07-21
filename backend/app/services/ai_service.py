@@ -258,8 +258,35 @@ class MockAIProvider(AIServiceInterface):
             mock_data = self._mock_audit_report(prompt)
         elif "proposal" in schema_name:
             mock_data = self._mock_proposal(prompt)
+        elif "resume" in schema_name:
+            mock_data = self._mock_resume_analysis(prompt)
         else:
             mock_data = {}
+
+    def _mock_resume_analysis(self, prompt: str = "") -> Dict[str, Any]:
+        return {
+            "skills": ["Python", "FastAPI", "React", "TypeScript", "SQLAlchemy", "Git", "REST APIs"],
+            "education": [
+                {
+                    "degree": "Bachelor of Technology",
+                    "major": "Computer Science & Engineering",
+                    "graduation_year": "2025"
+                }
+            ],
+            "experience": [
+                {
+                    "title": "Software Engineering Candidate / Intern",
+                    "company": "Tech Innovations Ltd",
+                    "duration": "6 Months"
+                }
+            ],
+            "overall_score": 88.5,
+            "feedback": [
+                "Strong technical foundation in modern Python & Full-Stack Web Architecture.",
+                "Good project indexation and clean CV formatting.",
+                "Recommended: Add additional cloud deployment project highlights (Docker, Render, Vercel)."
+            ]
+        }
 
         try:
             return response_schema.model_validate(mock_data)
@@ -491,13 +518,13 @@ class AIRouter(AIServiceInterface):
         self.mock_provider = MockAIProvider()
 
         # Initialize providers if keys are present
-        if settings.DEEPSEEK_API_KEY:
+        if getattr(settings, "DEEPSEEK_API_KEY", None):
             self.providers["deepseek"] = DeepSeekProvider(settings.DEEPSEEK_API_KEY)
-        if settings.GEMINI_API_KEY:
+        if getattr(settings, "GEMINI_API_KEY", None):
             self.providers["gemini"] = GeminiProvider(settings.GEMINI_API_KEY)
-        if settings.OPENAI_API_KEY:
+        if getattr(settings, "OPENAI_API_KEY", None):
             self.providers["openai"] = OpenAIProvider(settings.OPENAI_API_KEY)
-        if settings.CLAUDE_API_KEY:
+        if getattr(settings, "CLAUDE_API_KEY", None):
             self.providers["claude"] = ClaudeProvider(settings.CLAUDE_API_KEY)
 
         logger.info(f"AIRouter initialized with providers: {list(self.providers.keys())}")
