@@ -265,7 +265,7 @@ class MockAIProvider(AIServiceInterface):
             return response_schema.model_validate(mock_data)
         except Exception as e:
             logger.error(f"Error validating mock schema {response_schema.__name__}: {e}")
-            return response_schema()
+            return response_schema.model_construct(**mock_data)
 
     def _mock_cursor_prompt(self, prompt: str = "") -> str:
         biz_name = "Austin Dentists Co"
