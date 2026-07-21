@@ -41,12 +41,22 @@ const processQueue = (error: any, token: string | null = null) => {
   failedQueue = [];
 };
 
-// Response Interceptor: Catch 401s and execute automatic refresh flows
+// Response Interceptor: Catch network errors, Render cold-starts, and 401 token refresh flows
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
     
+    // Auto-retry network errors or Render spin-down 502/503/504 responses up to 3 times
+    if (originalRequest && (!error.response || [502, 503, 504].includes(error.response.status))) {
+      originalRequest._retryCount = (originalRequest._retryCount || 0) + 1;
+      if (originalRequest._retryCount <= 3) {
+        const delay = originalRequest._retryCount * 2500;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        return axiosInstance(originalRequest);
+      }
+    }
+
     // Intercept 401 Unauthorized status errors
     if (error.response?.status === 401 && !originalRequest._retry) {
       if (isRefreshing) {
@@ -108,7 +118,7 @@ axiosInstance.interceptors.response.use(
     }
     
     // Parse error response payload cleanly
-    let detail = "Request failed";
+    let detail = "Server is waking up or unreachable. Please retry in a few seconds.";
     if (error.response?.data?.detail) {
       const d = error.response.data.detail;
       if (typeof d === "string") {
@@ -118,7 +128,7 @@ axiosInstance.interceptors.response.use(
       } else {
         detail = JSON.stringify(d);
       }
-    } else if (error.message) {
+    } else if (error.message && error.message !== "Network Error") {
       detail = error.message;
     }
     return Promise.reject(new Error(detail));
