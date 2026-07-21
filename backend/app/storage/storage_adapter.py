@@ -13,11 +13,10 @@ class StorageAdapter:
         Uploads resume files to Supabase Storage bucket 'resumes' when credentials are configured.
         Otherwise, falls back to saving files inside the local static downloads directory.
         """
-        if self.supabase_url and self.supabase_key:
+        if self.supabase_url and self.supabase_key and "supabase.co" in str(self.supabase_url):
             try:
                 bucket_name = "resumes"
                 unique_name = f"{uuid.uuid4().hex}_{file_name}"
-                # Supabase Storage REST API Endpoint
                 upload_url = f"{self.supabase_url}/storage/v1/object/{bucket_name}/{unique_name}"
                 
                 headers = {
@@ -26,16 +25,15 @@ class StorageAdapter:
                     "Content-Type": "application/pdf" if file_ext == "pdf" else "application/octet-stream"
                 }
                 
-                with httpx.Client(timeout=15.0) as client:
+                with httpx.Client(timeout=5.0) as client:
                     response = client.post(upload_url, headers=headers, content=file_content)
                     
                 if response.status_code == 200:
-                    # Return public CDN download link
                     return f"{self.supabase_url}/storage/v1/object/public/{bucket_name}/{unique_name}"
                 else:
-                    print(f"Supabase upload status: {response.status_code}, details: {response.text}")
+                    print(f"Supabase upload status: {response.status_code}")
             except Exception as e:
-                print(f"Failed to connect to Supabase REST Storage: {e}")
+                print(f"Supabase storage upload skipped/failed: {e}")
 
         # Local static directory fallback
         upload_dir = "static/resumes"

@@ -17,7 +17,7 @@ UPLOAD_DIR = "static/resumes"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 @router.post("/upload", response_model=ResumeOut)
-async def upload_resume(
+def upload_resume(
     file: UploadFile = File(...),
     current_user: User = Depends(RoleChecker(["student"])),
     db: Session = Depends(get_db)
@@ -40,7 +40,7 @@ async def upload_resume(
             detail="Invalid file format. Only PDF and DOCX are allowed."
         )
         
-    contents = await file.read()
+    contents = file.file.read()
     
     # Upload to Cloud Storage or Local fallback
     from app.storage.storage_adapter import storage_adapter
