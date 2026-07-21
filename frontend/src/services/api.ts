@@ -165,11 +165,7 @@ export const api = {
 
   // Resumes
   uploadResume: async (formData: FormData) => {
-    const res = await axiosInstance.post("resumes/upload", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    });
+    const res = await axiosInstance.post("resumes/upload", formData);
     return res.data;
   },
   
@@ -180,11 +176,7 @@ export const api = {
 
   // Institute Management
   importStudentsCSV: async (formData: FormData) => {
-    const res = await axiosInstance.post("institutes/students/import", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    });
+    const res = await axiosInstance.post("institutes/students/import", formData);
     return res.data;
   },
   
