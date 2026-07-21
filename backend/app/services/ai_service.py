@@ -21,43 +21,51 @@ class AIServiceInterface:
 class GeminiProvider(AIServiceInterface):
     def __init__(self, api_key: str):
         self.client = genai.Client(api_key=api_key)
-        self.model = "gemini-2.5-flash"  # standard fast model
+        self.model = "gemini-1.5-flash"
 
     def generate_text(self, prompt: str, system_instruction: Optional[str] = None) -> str:
-        try:
-            config = types.GenerateContentConfig()
-            if system_instruction:
-                config.system_instruction = system_instruction
-            
-            response = self.client.models.generate_content(
-                model=self.model,
-                contents=prompt,
-                config=config
-            )
-            return response.text or ""
-        except Exception as e:
-            logger.error(f"Gemini API Error (Text): {e}")
-            raise e
+        models_to_try = [self.model, "gemini-2.0-flash", "gemini-1.5-pro"]
+        last_error = None
+        for m in models_to_try:
+            try:
+                config = types.GenerateContentConfig()
+                if system_instruction:
+                    config.system_instruction = system_instruction
+                
+                response = self.client.models.generate_content(
+                    model=m,
+                    contents=prompt,
+                    config=config
+                )
+                return response.text or ""
+            except Exception as e:
+                logger.warning(f"Gemini API Model {m} Error (Text): {e}")
+                last_error = e
+        raise last_error
 
     def generate_structured(self, prompt: str, response_schema: Type[BaseModel], system_instruction: Optional[str] = None) -> Any:
-        try:
-            config = types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=response_schema
-            )
-            if system_instruction:
-                config.system_instruction = system_instruction
-                
-            response = self.client.models.generate_content(
-                model=self.model,
-                contents=prompt,
-                config=config
-            )
-            text_response = response.text or "{}"
-            return response_schema.model_validate_json(text_response)
-        except Exception as e:
-            logger.error(f"Gemini API Error (Structured): {e}")
-            raise e
+        models_to_try = [self.model, "gemini-2.0-flash", "gemini-1.5-pro"]
+        last_error = None
+        for m in models_to_try:
+            try:
+                config = types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=response_schema
+                )
+                if system_instruction:
+                    config.system_instruction = system_instruction
+                    
+                response = self.client.models.generate_content(
+                    model=m,
+                    contents=prompt,
+                    config=config
+                )
+                text_response = response.text or "{}"
+                return response_schema.model_validate_json(text_response)
+            except Exception as e:
+                logger.warning(f"Gemini API Model {m} Error (Structured): {e}")
+                last_error = e
+        raise last_error
 
 
 class OpenAIProvider(AIServiceInterface):
