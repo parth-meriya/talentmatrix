@@ -40,6 +40,10 @@ class Student(Base):
     certifications = Column(JSON, nullable=True)
     internship_details = Column(JSON, nullable=True)
 
+    # Workflow Statuses: pending, approved, rejected
+    profile_status = Column(String, default="pending", index=True)
+    profile_rejection_reason = Column(Text, nullable=True)
+
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 

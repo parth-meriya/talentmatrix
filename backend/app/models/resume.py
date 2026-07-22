@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, JSON
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, JSON, Text
 from datetime import datetime, timezone
 from app.database.connection import Base
 from sqlalchemy.orm import relationship
@@ -11,6 +11,12 @@ class Resume(Base):
     file_url = Column(String, nullable=False)
     file_name = Column(String, nullable=False)
     file_type = Column(String, default="pdf")
+    version_number = Column(Integer, default=1)
+    
+    # Workflow Statuses: pending, approved, rejected
+    status = Column(String, default="pending", index=True)
+    review_feedback = Column(Text, nullable=True)
+    
     parsed_data = Column(JSON, nullable=True)  # Mapped skills, scores, education, experience, feedback
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 

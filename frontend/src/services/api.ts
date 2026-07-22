@@ -303,5 +303,64 @@ export const api = {
   updateNotifications: async (data: any) => {
     const res = await axiosInstance.patch("profile/notifications", data);
     return res.data;
+  },
+
+  // Interconnected Workflows
+  getPendingStudentProfiles: async () => {
+    const res = await axiosInstance.get("workflows/students/pending");
+    return res.data;
+  },
+
+  approveStudentProfile: async (studentId: number) => {
+    const res = await axiosInstance.post(`workflows/students/${studentId}/approve`);
+    return res.data;
+  },
+
+  rejectStudentProfile: async (studentId: number, reason: string) => {
+    const res = await axiosInstance.post(`workflows/students/${studentId}/reject`, { reason });
+    return res.data;
+  },
+
+  getPendingResumes: async () => {
+    const res = await axiosInstance.get("workflows/resumes/pending");
+    return res.data;
+  },
+
+  reviewResume: async (resumeId: number, status: string, feedbackComments?: string) => {
+    const res = await axiosInstance.post(`workflows/resumes/${resumeId}/review`, {
+      status,
+      feedback_comments: feedbackComments
+    });
+    return res.data;
+  },
+
+  createPlacementDrive: async (data: any) => {
+    const res = await axiosInstance.post("workflows/placement-drives/create", data);
+    return res.data;
+  },
+
+  getPlacementDrives: async () => {
+    const res = await axiosInstance.get("workflows/placement-drives");
+    return res.data;
+  },
+
+  applyPlacementDrive: async (driveId: number) => {
+    const res = await axiosInstance.post(`workflows/placement-drives/${driveId}/apply`);
+    return res.data;
+  },
+
+  updateApplicationStatus: async (appId: number, data: { status: string; interview_date?: string; offer_letter_url?: string; notes?: string }) => {
+    const res = await axiosInstance.patch(`workflows/placement-applications/${appId}/status`, data);
+    return res.data;
+  },
+
+  getStudentApplications: async () => {
+    const res = await axiosInstance.get("workflows/placement-applications/student");
+    return res.data;
+  },
+
+  getVerificationScore: async (studentId: number) => {
+    const res = await axiosInstance.get(`workflows/students/${studentId}/verification-score`);
+    return res.data;
   }
 };

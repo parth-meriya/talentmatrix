@@ -1,0 +1,89 @@
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Float, Text, JSON
+from datetime import datetime, timezone
+from app.database.connection import Base
+from sqlalchemy.orm import relationship
+
+class PlacementDrive(Base):
+    __tablename__ = "placement_drives"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    institute_id = Column(Integer, ForeignKey("institutes.id", ondelete="CASCADE"), nullable=False, index=True)
+    company_name = Column(String, nullable=False, index=True)
+    company_logo_url = Column(String, nullable=True)
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    role_title = Column(String, nullable=False)
+    package_lpa = Column(Float, default=0.0)
+    location = Column(String, nullable=True)
+    
+    # Eligibility criteria
+    min_cgpa = Column(Float, default=0.0)
+    min_verification_score = Column(Float, default=0.0)
+    eligible_departments = Column(JSON, nullable=True)  # List of department names or IDs
+    
+    deadline = Column(DateTime, nullable=True)
+    status = Column(String, default="active", index=True)  # active, closed, archived
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    # Relationships
+    institute = relationship("Institute")
+    applications = relationship("PlacementApplication", back_populates="drive", cascade="all, delete-orphan")
+
+
+class PlacementApplication(Base):
+    __tablename__ = "placement_applications"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    drive_id = Column(Integer, ForeignKey("placement_drives.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    
+    # Workflow Statuses: applied, shortlisted, interview_scheduled, selected, rejected, offer_accepted
+    status = Column(String, default="applied", index=True)
+    interview_date = Column(DateTime, nullable=True)
+    offer_letter_url = Column(String, nullable=True)
+    notes = Column(Text, nullable=True)
+    applied_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    # Relationships
+    drive = relationship("PlacementDrive", back_populates="applications")
+    student = relationship("Student")
+
+
+class ResumeReview(Base):
+    __tablename__ = "resume_reviews"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    resume_id = Column(Integer, ForeignKey("resumes.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    reviewed_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    
+    status = Column(String, default="pending", index=True)  # pending, approved, rejected
+    feedback_comments = Column(Text, nullable=True)
+    reviewed_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    # Relationships
+    resume = relationship("Resume")
+    student = relationship("Student")
+    reviewer = relationship("User")
+
+
+class VerificationScore(Base):
+    __tablename__ = "verification_scores"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    
+    overall_score = Column(Float, default=0.0)
+    confidence_score = Column(Float, default=0.0)
+    resume_quality_score = Column(Float, default=0.0)
+    profile_completion_score = Column(Float, default=0.0)
+    assessment_score = Column(Float, default=0.0)
+    project_quality_score = Column(Float, default=0.0)
+    
+    readiness_status = Column(String, default="Needs Work", index=True)  # High, Medium, Needs Work
+    badge = Column(String, default="Bronze", index=True)  # Gold, Silver, Bronze
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    # Relationships
+    student = relationship("Student")
