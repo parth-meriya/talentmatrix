@@ -181,7 +181,7 @@ export const api = {
   },
   
   getResumeHistory: async () => {
-    const res = await axiosInstance.get("resumes/history");
+    const res = await axiosInstance.get("resume/history");
     return res.data;
   },
 
@@ -361,6 +361,52 @@ export const api = {
 
   getVerificationScore: async (studentId: number) => {
     const res = await axiosInstance.get(`workflows/students/${studentId}/verification-score`);
+    return res.data;
+  },
+
+  // Sprint 1 Resume Lifecycle & Verification APIs
+  uploadResumeFile: async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await axiosInstance.post("resume/upload", formData, {
+      headers: { "Content-Type": "multipart/form-data" }
+    });
+    return res.data;
+  },
+
+  getActiveResume: async () => {
+    const res = await axiosInstance.get("resume/active");
+    return res.data;
+  },
+
+  deleteResumeVersion: async (versionId: number) => {
+    const res = await axiosInstance.delete(`resume/version/${versionId}`);
+    return res.data;
+  },
+
+  submitResumeReviewDetails: async (data: {
+    resume_id: number;
+    status: string;
+    review_rating?: number;
+    feedback_comments?: string;
+    checklist?: Record<string, boolean>;
+  }) => {
+    const res = await axiosInstance.post("resume/review", data);
+    return res.data;
+  },
+
+  getVerificationDetails: async () => {
+    const res = await axiosInstance.get("verification");
+    return res.data;
+  },
+
+  getVerificationHistoryTimeline: async () => {
+    const res = await axiosInstance.get("verification/history");
+    return res.data;
+  },
+
+  recalculateVerificationScore: async () => {
+    const res = await axiosInstance.post("verification/recalculate");
     return res.data;
   }
 };

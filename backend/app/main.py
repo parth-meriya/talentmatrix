@@ -40,6 +40,7 @@ from app.api.admin import router as admin_router
 from app.api.notifications import router as notifications_router
 from app.api.profile import router as profile_router
 from app.api.workflows import router as workflow_router
+from app.api.verification import router as verification_router
 
 # Include routers (both with /api/v1 prefix and root fallback)
 app.include_router(auth_router, prefix=settings.API_V1_STR)
@@ -52,6 +53,7 @@ app.include_router(admin_router, prefix=settings.API_V1_STR)
 app.include_router(notifications_router, prefix=settings.API_V1_STR)
 app.include_router(profile_router, prefix=settings.API_V1_STR)
 app.include_router(workflow_router, prefix=settings.API_V1_STR)
+app.include_router(verification_router, prefix=settings.API_V1_STR)
 
 # Root level routing fallback for non-prefixed requests (hidden from OpenAPI schema to avoid duplicate entries)
 app.include_router(auth_router, include_in_schema=False)
@@ -64,6 +66,7 @@ app.include_router(admin_router, include_in_schema=False)
 app.include_router(notifications_router, include_in_schema=False)
 app.include_router(profile_router, include_in_schema=False)
 app.include_router(workflow_router, include_in_schema=False)
+app.include_router(verification_router, include_in_schema=False)
 
 @app.get("/")
 def read_root():

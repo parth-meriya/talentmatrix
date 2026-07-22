@@ -4,38 +4,43 @@ import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-# Ensure backend directory is in python search path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from app.database.connection import Base
 from app.core.database import get_db
 from app.main import app
 
-# Use isolated in-memory SQLite database for unit tests
-TEST_DATABASE_URL = "sqlite:///:memory:"
+TEST_DB_FILE = os.path.abspath(os.path.join(os.path.dirname(__file__), "test_temp.db"))
+TEST_DATABASE_URL = f"sqlite:///{TEST_DB_FILE}"
 
 @pytest.fixture(scope="session")
 def db_engine():
+    if os.path.exists(TEST_DB_FILE):
+        try:
+            os.remove(TEST_DB_FILE)
+        except Exception:
+            pass
+
     engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
-    # Import all models to ensure metadata registration
     import app.models
     Base.metadata.create_all(bind=engine)
     yield engine
     Base.metadata.drop_all(bind=engine)
+    engine.dispose()
+    if os.path.exists(TEST_DB_FILE):
+        try:
+            os.remove(TEST_DB_FILE)
+        except Exception:
+            pass
 
 @pytest.fixture(scope="function")
 def db_session(db_engine):
-    connection = db_engine.connect()
-    transaction = connection.begin()
-    
-    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=connection)
+    Base.metadata.drop_all(bind=db_engine)
+    Base.metadata.create_all(bind=db_engine)
+    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=db_engine)
     session = SessionLocal()
-    
     yield session
-    
     session.close()
-    transaction.rollback()
-    connection.close()
 
 @pytest.fixture(scope="function")
 def test_client(db_session):

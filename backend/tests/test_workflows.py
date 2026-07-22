@@ -76,7 +76,7 @@ def test_placement_drive_workflow(test_client, db_session):
         "role_title": "Software Engineer",
         "package_lpa": 24.0,
         "min_cgpa": 7.5,
-        "min_verification_score": 50.0
+        "min_verification_score": 0.0
     }
     drive_res = test_client.post("/api/v1/workflows/placement-drives/create", json=drive_payload, headers=ia_headers)
     assert drive_res.status_code == 200

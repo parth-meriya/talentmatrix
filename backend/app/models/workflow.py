@@ -80,10 +80,31 @@ class VerificationScore(Base):
     profile_completion_score = Column(Float, default=0.0)
     assessment_score = Column(Float, default=0.0)
     project_quality_score = Column(Float, default=0.0)
+    skills_score = Column(Float, default=0.0)
     
-    readiness_status = Column(String, default="Needs Work", index=True)  # High, Medium, Needs Work
-    badge = Column(String, default="Bronze", index=True)  # Gold, Silver, Bronze
+    readiness_status = Column(String, default="Needs Work", index=True)
+    badge = Column(String, default="Incomplete Profile", index=True)
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     # Relationships
     student = relationship("Student")
+
+
+class VerificationHistory(Base):
+    __tablename__ = "verification_history"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    
+    overall_score = Column(Float, default=0.0)
+    resume_quality_score = Column(Float, default=0.0)
+    profile_completion_score = Column(Float, default=0.0)
+    projects_score = Column(Float, default=0.0)
+    skills_score = Column(Float, default=0.0)
+    assessment_score = Column(Float, default=0.0)
+    badge = Column(String, default="Incomplete Profile")
+    reason_event = Column(String, nullable=True)  # e.g., "Resume Approved v2", "Assessment Completed"
+    recorded_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    student = relationship("Student")
+
