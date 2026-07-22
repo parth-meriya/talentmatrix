@@ -17,7 +17,7 @@ from app.services.resume_service import resume_analysis_service
 from app.services.verification_engine import calculate_verification_score
 from app.storage.storage_adapter import storage_adapter
 
-router = APIRouter(prefix="/resume", tags=["Resume Lifecycle & Review Module"])
+router = APIRouter(tags=["Resume Lifecycle & Review Module"])
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB limit
 
@@ -56,7 +56,8 @@ def log_activity(db: Session, user_id: int, action: str, module: str = "Resume")
         db.rollback()
 
 
-@router.post("/upload", response_model=Dict[str, Any])
+@router.post("/resume/upload", response_model=Dict[str, Any])
+@router.post("/resumes/upload", response_model=Dict[str, Any])
 def upload_resume(
     file: UploadFile = File(...),
     current_user: User = Depends(RoleChecker(["student"])),
@@ -124,18 +125,25 @@ def upload_resume(
         "version_number": version_number,
         "status": "pending",
         "file_url": file_url,
-        "parsed_score": parsed_report.get("overall_score", 75.0)
+        "parsed_score": parsed_report.get("overall_score", 75.0) if parsed_report else 75.0,
+        "parsed_data": parsed_report
     }
 
 
-@router.get("", response_model=Dict[str, Any])
-@router.get("/active", response_model=Dict[str, Any])
-def get_active_resume(
+@router.get("/resume", response_model=Dict[str, Any])
+@router.get("/resumes", response_model=Dict[str, Any])
+@router.get("/resume/active", response_model=Dict[str, Any])
+@router.get("/resumes/active", response_model=Dict[str, Any])
+@router.get("/resume/analyze", response_model=Dict[str, Any])
+@router.get("/resumes/analyze", response_model=Dict[str, Any])
+@router.get("/resume/analysis", response_model=Dict[str, Any])
+@router.get("/resumes/analysis", response_model=Dict[str, Any])
+def get_active_resume_analysis(
     current_user: User = Depends(RoleChecker(["student"])),
     db: Session = Depends(get_db)
 ):
     """
-    Returns the student's active resume and current review status.
+    Returns the student's active resume and structured AI ATS analysis.
     """
     student = db.query(Student).filter(Student.user_id == current_user.id).first()
     if not student:
@@ -148,6 +156,8 @@ def get_active_resume(
     if not active_resume:
         return {
             "has_resume": False,
+            "overall_score": 0.0,
+            "parsed_data": None,
             "message": "No resume uploaded yet."
         }
 
@@ -162,13 +172,29 @@ def get_active_resume(
         "review_rating": active_resume.review_rating or 4.0,
         "review_feedback": active_resume.review_feedback,
         "checklist": active_resume.checklist,
+        "overall_score": active_resume.parsed_data.get("overall_score", 75.0) if active_resume.parsed_data else 75.0,
         "parsed_data": active_resume.parsed_data,
         "created_at": active_resume.created_at.strftime("%Y-%m-%d %H:%M")
     }
 
 
-@router.get("/history", response_model=List[Dict[str, Any]])
-@router.get("/versions", response_model=List[Dict[str, Any]])
+@router.post("/resume/analyze", response_model=Dict[str, Any])
+@router.post("/resumes/analyze", response_model=Dict[str, Any])
+def analyze_uploaded_file(
+    file: UploadFile = File(...),
+    current_user: User = Depends(RoleChecker(["student"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Directly analyzes an uploaded resume file and returns AI ATS report.
+    """
+    return upload_resume(file=file, current_user=current_user, db=db)
+
+
+@router.get("/resume/history", response_model=List[Dict[str, Any]])
+@router.get("/resumes/history", response_model=List[Dict[str, Any]])
+@router.get("/resume/versions", response_model=List[Dict[str, Any]])
+@router.get("/resumes/versions", response_model=List[Dict[str, Any]])
 def get_resume_history(
     current_user: User = Depends(RoleChecker(["student"])),
     db: Session = Depends(get_db)
@@ -199,7 +225,8 @@ def get_resume_history(
     return result
 
 
-@router.delete("/version/{version_id}", response_model=Dict[str, Any])
+@router.delete("/resume/version/{version_id}", response_model=Dict[str, Any])
+@router.delete("/resumes/version/{version_id}", response_model=Dict[str, Any])
 def delete_resume_version(
     version_id: int,
     current_user: User = Depends(RoleChecker(["student"])),
@@ -233,7 +260,8 @@ def delete_resume_version(
 # INSTITUTE ADMIN RESUME REVIEW APIS
 # ==========================================
 
-@router.get("/pending", response_model=List[Dict[str, Any]])
+@router.get("/resume/pending", response_model=List[Dict[str, Any]])
+@router.get("/resumes/pending", response_model=List[Dict[str, Any]])
 def get_pending_resumes(
     current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
     db: Session = Depends(get_db)
@@ -265,7 +293,8 @@ def get_pending_resumes(
     return result
 
 
-@router.post("/review", response_model=Dict[str, Any])
+@router.post("/resume/review", response_model=Dict[str, Any])
+@router.post("/resumes/review", response_model=Dict[str, Any])
 def submit_resume_review(
     req: ResumeReviewSubmission,
     current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
@@ -323,7 +352,8 @@ def submit_resume_review(
     }
 
 
-@router.patch("/approve", response_model=Dict[str, Any])
+@router.patch("/resume/approve", response_model=Dict[str, Any])
+@router.patch("/resumes/approve", response_model=Dict[str, Any])
 def approve_resume(
     resume_id: int = Form(...),
     current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
@@ -334,7 +364,8 @@ def approve_resume(
     return submit_resume_review(req, current_user, db)
 
 
-@router.patch("/reject", response_model=Dict[str, Any])
+@router.patch("/resume/reject", response_model=Dict[str, Any])
+@router.patch("/resumes/reject", response_model=Dict[str, Any])
 def reject_resume(
     resume_id: int = Form(...),
     feedback: str = Form("Revision requested"),
