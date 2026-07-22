@@ -12,6 +12,7 @@ const API_BASE_URL = rawBaseUrl;
 
 export const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 45000,
 });
 
 // Request Interceptor: Attach current token to headers
@@ -47,10 +48,10 @@ axiosInstance.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
     
-    // Auto-retry network errors or Render spin-down 502/503/504 responses up to 3 times
+    // Auto-retry network errors or Render spin-down 502/503/504 responses up to 4 times
     if (originalRequest && (!error.response || [502, 503, 504].includes(error.response.status))) {
       originalRequest._retryCount = (originalRequest._retryCount || 0) + 1;
-      if (originalRequest._retryCount <= 3) {
+      if (originalRequest._retryCount <= 4) {
         const delay = originalRequest._retryCount * 2500;
         await new Promise((resolve) => setTimeout(resolve, delay));
         return axiosInstance(originalRequest);
