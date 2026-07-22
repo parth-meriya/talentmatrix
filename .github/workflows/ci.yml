@@ -27,9 +27,9 @@ jobs:
 
       - name: Run Pytest Suites
         env:
-          PYTHONPATH: .
-          DATABASE_URL: sqlite:///:memory:
-          SECRET_KEY: test_secret_key_for_ci_pipeline
+          PYTHONPATH: '.'
+          DATABASE_URL: 'sqlite:///:memory:'
+          SECRET_KEY: 'test_secret_key_for_ci_pipeline'
         run: |
           cd backend
           pytest tests/
