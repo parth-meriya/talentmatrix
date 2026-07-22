@@ -8,8 +8,14 @@ class Institute(Base):
     
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, nullable=False, index=True)
+    code = Column(String, unique=True, index=True, nullable=True)
     domain = Column(String, unique=True, index=True, nullable=True)
+    logo_url = Column(String, nullable=True)
+    website = Column(String, nullable=True)
     address = Column(String, nullable=True)
+    city = Column(String, nullable=True)
+    state = Column(String, nullable=True)
+    country = Column(String, nullable=True)
     is_active = Column(Boolean, default=True)
     subscription_status = Column(String, default="active")  # active, trial, suspended
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -26,6 +32,10 @@ class InstituteAdmin(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
     institute_id = Column(Integer, ForeignKey("institutes.id", ondelete="CASCADE"), nullable=False, index=True)
     full_name = Column(String, nullable=False)
+    employee_id = Column(String, nullable=True)
+    designation = Column(String, nullable=True)
+    office_address = Column(String, nullable=True)
+    phone = Column(String, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     # Relationships

@@ -259,5 +259,48 @@ export const api = {
   markNotificationAsRead: async (id: number) => {
     const res = await axiosInstance.post(`notifications/read/${id}`);
     return res.data;
+  },
+
+  // Profile Management
+  getProfile: async () => {
+    const res = await axiosInstance.get("profile");
+    return res.data;
+  },
+
+  updateProfile: async (data: any) => {
+    const res = await axiosInstance.put("profile", data);
+    return res.data;
+  },
+
+  uploadAvatar: async (formData: FormData) => {
+    const res = await axiosInstance.patch("profile/avatar", formData);
+    return res.data;
+  },
+
+  changePassword: async (data: { current_password: string; new_password: string }) => {
+    const res = await axiosInstance.patch("profile/password", data);
+    return res.data;
+  },
+
+  deleteAccount: async (confirmationPassword: string) => {
+    const res = await axiosInstance.delete("profile", {
+      data: { confirmation_password: confirmationPassword }
+    });
+    return res.data;
+  },
+
+  getActivityTimeline: async () => {
+    const res = await axiosInstance.get("profile/activity");
+    return res.data;
+  },
+
+  getSecurityOverview: async () => {
+    const res = await axiosInstance.get("profile/security");
+    return res.data;
+  },
+
+  updateNotifications: async (data: any) => {
+    const res = await axiosInstance.patch("profile/notifications", data);
+    return res.data;
   }
 };

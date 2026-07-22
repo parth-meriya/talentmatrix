@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Float, Text
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Float, Text, JSON
 from datetime import datetime, timezone
 from app.database.connection import Base
 from sqlalchemy.orm import relationship
@@ -20,8 +20,26 @@ class Student(Base):
     department_id = Column(Integer, ForeignKey("departments.id", ondelete="SET NULL"), nullable=True, index=True)
     
     enrollment_number = Column(String, unique=True, index=True, nullable=False)
+    student_id_number = Column(String, nullable=True)
     full_name = Column(String, nullable=False, index=True)
     current_cgpa = Column(Float, default=0.0)
+    course = Column(String, nullable=True)
+    semester = Column(String, nullable=True)
+    graduation_year = Column(Integer, nullable=True)
+    
+    dob = Column(String, nullable=True)
+    gender = Column(String, nullable=True)
+    address = Column(String, nullable=True)
+    city = Column(String, nullable=True)
+    state = Column(String, nullable=True)
+    country = Column(String, nullable=True)
+    
+    linkedin_url = Column(String, nullable=True)
+    github_url = Column(String, nullable=True)
+    portfolio_url = Column(String, nullable=True)
+    certifications = Column(JSON, nullable=True)
+    internship_details = Column(JSON, nullable=True)
+
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 

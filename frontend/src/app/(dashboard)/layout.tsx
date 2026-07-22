@@ -30,19 +30,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (user.role === "student") {
     navItems = [
-      { name: "My Profile", href: "/student", icon: "👤" },
+      { name: "My Overview", href: "/student", icon: "📊" },
+      { name: "Profile & Settings", href: "/student/profile", icon: "👤" },
       { name: "Resume Analyzer", href: "/student/resume", icon: "📄" },
       { name: "Practice Tests", href: "/student/tests", icon: "📝" }
     ];
   } else if (user.role === "institute_admin") {
     navItems = [
       { name: "Institute Overview", href: "/institute", icon: "📊" },
+      { name: "Profile & Settings", href: "/institute/profile", icon: "👤" },
       { name: "Manage Students", href: "/institute/students", icon: "👥" },
       { name: "Assessments", href: "/institute/assessments", icon: "⚙️" }
     ];
   } else if (user.role === "super_admin") {
     navItems = [
       { name: "Manage Institutes", href: "/admin", icon: "🏫" },
+      { name: "Profile & Settings", href: "/admin/profile", icon: "👤" },
       { name: "Audit Logs", href: "/admin/logs", icon: "📋" }
     ];
   }
