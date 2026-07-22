@@ -3,7 +3,12 @@ from dotenv import load_dotenv
 from pydantic_settings import BaseSettings
 from typing import Optional
 
-load_dotenv()
+# Load .env from project root directory
+env_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".env"))
+if os.path.exists(env_path):
+    load_dotenv(dotenv_path=env_path)
+else:
+    load_dotenv()
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "TalentMatrix AI"

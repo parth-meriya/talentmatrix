@@ -21,10 +21,10 @@ class AIServiceInterface:
 class GeminiProvider(AIServiceInterface):
     def __init__(self, api_key: str):
         self.client = genai.Client(api_key=api_key)
-        self.model = "gemini-1.5-flash"
+        self.model = "gemini-flash-latest"
 
     def generate_text(self, prompt: str, system_instruction: Optional[str] = None) -> str:
-        models_to_try = [self.model, "gemini-2.0-flash", "gemini-1.5-pro"]
+        models_to_try = [self.model, "gemini-pro-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
         last_error = None
         for m in models_to_try:
             try:
@@ -44,7 +44,7 @@ class GeminiProvider(AIServiceInterface):
         raise last_error
 
     def generate_structured(self, prompt: str, response_schema: Type[BaseModel], system_instruction: Optional[str] = None) -> Any:
-        models_to_try = [self.model, "gemini-2.0-flash", "gemini-1.5-pro"]
+        models_to_try = [self.model, "gemini-pro-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
         last_error = None
         for m in models_to_try:
             try:
@@ -61,11 +61,35 @@ class GeminiProvider(AIServiceInterface):
                     config=config
                 )
                 text_response = response.text or "{}"
-                return response_schema.model_validate_json(text_response)
+                cleaned_text = self._clean_json_text(text_response)
+                return response_schema.model_validate_json(cleaned_text)
             except Exception as e:
                 logger.warning(f"Gemini API Model {m} Error (Structured): {e}")
                 last_error = e
+
+        # Fallback to standard prompt text generation if schema mode is unsupported
+        for m in models_to_try:
+            try:
+                schema_prompt = f" Respond ONLY with a valid JSON object matching this schema: {json.dumps(response_schema.model_json_schema())}. Do not wrap in markdown or code blocks."
+                full_prompt = f"{system_instruction or ''}\n\n{prompt}\n\n{schema_prompt}"
+                response = self.client.models.generate_content(model=m, contents=full_prompt)
+                cleaned_text = self._clean_json_text(response.text or "{}")
+                return response_schema.model_validate_json(cleaned_text)
+            except Exception as e:
+                logger.warning(f"Gemini API Model {m} Error (Text Fallback Structured): {e}")
+                last_error = e
+
         raise last_error
+
+    def _clean_json_text(self, text: str) -> str:
+        text = text.strip()
+        if text.startswith("```json"):
+            text = text[7:]
+        elif text.startswith("```"):
+            text = text[3:]
+        if text.endswith("```"):
+            text = text[:-3]
+        return text.strip()
 
 
 class OpenAIProvider(AIServiceInterface):
