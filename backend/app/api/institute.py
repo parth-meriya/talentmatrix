@@ -9,11 +9,63 @@ from app.auth.security import hash_password
 from app.models.user import User
 from app.models.student import Student
 from app.models.institute import InstituteAdmin
-from app.schemas.student import StudentOut
+from app.schemas.student import StudentOut, StudentCreate
 from app.utils.report_generator import generate_csv_report, generate_excel_report
 from typing import List, Dict, Any
 
 router = APIRouter(prefix="/institutes", tags=["Institutes Dashboard"])
+
+@router.post("/students/create", response_model=StudentOut)
+def create_single_student(
+    req: StudentCreate,
+    current_user: User = Depends(RoleChecker(["institute_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Registers a single student candidate profile directly into the institute tenant.
+    """
+    admin = db.query(InstituteAdmin).filter(InstituteAdmin.user_id == current_user.id).first()
+    if not admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Institute admin association profile not found."
+        )
+
+    # Email uniqueness check
+    user_exists = db.query(User).filter(User.email == req.email).first()
+    if user_exists:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Account email '{req.email}' is already registered."
+        )
+
+    # Enrollment uniqueness check
+    student_exists = db.query(Student).filter(Student.enrollment_number == req.enrollment_number).first()
+    if student_exists:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Enrollment number '{req.enrollment_number}' is already registered."
+        )
+
+    db_user = User(
+        email=req.email,
+        password_hash=hash_password(req.password),
+        role="student"
+    )
+    db.add(db_user)
+    db.flush()
+
+    db_student = Student(
+        user_id=db_user.id,
+        institute_id=admin.institute_id,
+        enrollment_number=req.enrollment_number,
+        full_name=req.full_name,
+        current_cgpa=req.current_cgpa or 0.0
+    )
+    db.add(db_student)
+    db.commit()
+    db.refresh(db_student)
+    return db_student
 
 @router.post("/students/import")
 async def import_students_csv(
