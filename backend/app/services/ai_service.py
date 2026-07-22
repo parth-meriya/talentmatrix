@@ -270,30 +270,36 @@ class MockAIProvider(AIServiceInterface):
             mock_data = self._mock_resume_analysis(prompt)
         elif "question" in schema_name or "assessment" in schema_name:
             mock_data = self._mock_questions(prompt)
-        else:
-            mock_data = {}
+        try:
+            return response_schema.model_validate(mock_data)
+        except Exception as e:
+            logger.error(f"Error validating mock schema {response_schema.__name__}: {e}")
+            return response_schema.model_construct(**mock_data)
 
     def _mock_questions(self, prompt: str = "") -> Dict[str, Any]:
         return {
+            "suggested_title": "Python & Full-Stack Placement Assessment",
+            "suggested_description": "Automated technical evaluation covering Python, FastAPI, and Database concepts.",
+            "suggested_time_limit": 30,
             "questions": [
                 {
                     "question_text": "What is the primary benefit of using FastAPI for web development?",
-                    "points": 5,
-                    "question_type": "mcq",
+                    "points": 5.0,
                     "options": [
                         {"option_text": "High performance with automatic OpenAPI documentation and type validation", "is_correct": True},
                         {"option_text": "Slower execution speeds than traditional frameworks", "is_correct": False},
-                        {"option_text": "Requires manual writing of all JSON schemas", "is_correct": False}
+                        {"option_text": "Requires manual writing of all JSON schemas", "is_correct": False},
+                        {"option_text": "Does not support async/await request handlers", "is_correct": False}
                     ]
                 },
                 {
-                    "question_text": "In relational databases, what does ACID stand for?",
-                    "points": 5,
-                    "question_type": "mcq",
+                    "question_text": "In relational databases (PostgreSQL), what does ACID stand for?",
+                    "points": 5.0,
                     "options": [
                         {"option_text": "Atomicity, Consistency, Isolation, Durability", "is_correct": True},
                         {"option_text": "Array, Code, Index, Data", "is_correct": False},
-                        {"option_text": "Async, Cache, Instance, Distribution", "is_correct": False}
+                        {"option_text": "Async, Cache, Instance, Distribution", "is_correct": False},
+                        {"option_text": "Access, Control, Interface, Domain", "is_correct": False}
                     ]
                 }
             ]
@@ -323,12 +329,6 @@ class MockAIProvider(AIServiceInterface):
                 "Recommended: Add additional cloud deployment project highlights (Docker, Render, Vercel)."
             ]
         }
-
-        try:
-            return response_schema.model_validate(mock_data)
-        except Exception as e:
-            logger.error(f"Error validating mock schema {response_schema.__name__}: {e}")
-            return response_schema.model_construct(**mock_data)
 
     def _mock_cursor_prompt(self, prompt: str = "") -> str:
         biz_name = "Austin Dentists Co"
