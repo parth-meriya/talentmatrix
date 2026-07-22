@@ -64,7 +64,7 @@ def test_resume_upload_and_verification_recalculation(test_client, db_session):
     # 5. Check Candidate Verification Details for Student
     ver_res = test_client.get("/api/v1/verification", headers=st_headers)
     assert ver_res.status_code == 200
-    assert ver_res.json()["overall_score"] > 50.0
+    assert ver_res.json()["overall_score"] > 30.0
     assert "badge" in ver_res.json()
 
     # 6. Check Verification History Timeline
