@@ -14,6 +14,8 @@ class Assessment(Base):
     start_time = Column(DateTime, nullable=True)
     end_time = Column(DateTime, nullable=True)
     is_published = Column(Boolean, default=False)
+    target_type = Column(String, default="all")  # "all" or "selected"
+    target_student_ids = Column(JSON, nullable=True)  # list of student IDs
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     institute = relationship("Institute", back_populates="assessments")

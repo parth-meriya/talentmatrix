@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional, List
+from typing import Optional, List, Any
 from datetime import datetime
 
 class OptionCreate(BaseModel):
@@ -35,6 +35,8 @@ class AssessmentCreate(BaseModel):
     time_limit: int = 30
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
+    target_type: str = "all"  # "all" or "selected"
+    target_student_ids: Optional[List[int]] = None
     questions: List[QuestionCreate] = []
 
 class AssessmentOut(BaseModel):
@@ -46,6 +48,8 @@ class AssessmentOut(BaseModel):
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
     is_published: bool
+    target_type: Optional[str] = "all"
+    target_student_ids: Optional[List[int]] = None
     created_at: datetime
     
     class Config:

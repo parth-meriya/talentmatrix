@@ -209,11 +209,8 @@ export const api = {
     return res.data;
   },
   
-  generateAssessmentFromResume: async (studentId?: number, resumeId?: number) => {
-    const res = await axiosInstance.post("assessments/generate-from-resume", {
-      student_id: studentId,
-      resume_id: resumeId,
-    });
+  generateAssessmentFromResume: async (data?: { custom_prompt?: string; student_id?: number; resume_id?: number }) => {
+    const res = await axiosInstance.post("assessments/generate-from-resume", data || {});
     return res.data;
   },
   

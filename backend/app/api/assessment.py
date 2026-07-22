@@ -4,7 +4,6 @@ from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
 import io
 import os
-from pypdf import PdfReader
 
 from app.core.database import get_db
 from app.auth.auth_bearer import get_current_user, RoleChecker
@@ -20,6 +19,7 @@ router = APIRouter(prefix="/assessments", tags=["Assessment Module"])
 
 
 class GenerateFromResumeRequest(BaseModel):
+    custom_prompt: Optional[str] = None
     student_id: Optional[int] = None
     resume_id: Optional[int] = None
 
@@ -31,7 +31,7 @@ def generate_assessment_from_candidate_resume(
     db: Session = Depends(get_db)
 ):
     """
-    Uses Gemini AI to analyze a candidate's resume (by student_id or resume_id)
+    Uses Gemini AI to analyze a custom prompt (e.g. 'Aptitude Test') or a candidate's resume (by student_id or resume_id)
     and automatically construct tailored MCQ test questions with options and answer keys.
     """
     admin = db.query(InstituteAdmin).filter(InstituteAdmin.user_id == current_user.id).first()
@@ -49,17 +49,6 @@ def generate_assessment_from_candidate_resume(
         if not resume_record:
             resume_record = db.query(Resume).filter(Resume.student_id == req.student_id).order_by(Resume.id.desc()).first()
 
-    if not resume_record:
-        # Fall back to picking any active student resume for the institute
-        institute_id = admin.institute_id if admin else 1
-        resume_record = db.query(Resume).join(Student).filter(
-            Student.institute_id == institute_id,
-            Resume.is_active == True
-        ).first()
-
-    if not resume_record:
-        resume_record = db.query(Resume).order_by(Resume.id.desc()).first()
-
     skills_list = []
     extracted_text = ""
     if resume_record:
@@ -67,12 +56,14 @@ def generate_assessment_from_candidate_resume(
             skills_list = resume_record.parsed_data.get("skills", [])
         extracted_text = f"Resume Title: {resume_record.file_name}. Candidate parsed skills: {', '.join(skills_list)}"
 
-    if not extracted_text:
-        extracted_text = "Candidate has expertise in Software Engineering, Python, Web Development, and PostgreSQL."
-        skills_list = ["Python", "FastAPI", "React", "PostgreSQL"]
+    custom_prompt_text = req.custom_prompt if req else None
 
     # Call Gemini AI Generator
-    generated_result = ai_assessment_generator.generate_from_resume_text(extracted_text, skills_list)
+    generated_result = ai_assessment_generator.generate_from_resume_text(
+        resume_text=extracted_text,
+        skills_list=skills_list,
+        custom_prompt=custom_prompt_text
+    )
     return generated_result
 
 
@@ -83,7 +74,7 @@ def create_assessment(
     db: Session = Depends(get_db)
 ):
     """
-    Creates an assessment profile with question sheets in a single atomic transaction.
+    Creates an assessment profile with question sheets and audience targeting in a single atomic transaction.
     """
     admin = db.query(InstituteAdmin).filter(InstituteAdmin.user_id == current_user.id).first()
     institute_id = admin.institute_id if admin else 1
@@ -95,6 +86,8 @@ def create_assessment(
         time_limit=req.time_limit,
         start_time=req.start_time,
         end_time=req.end_time,
+        target_type=req.target_type or "all",
+        target_student_ids=req.target_student_ids,
         is_published=True
     )
     db.add(db_assessment)
@@ -131,7 +124,7 @@ def get_assessments_list(
     db: Session = Depends(get_db)
 ):
     """
-    Renders active assessments list based on the user's role.
+    Renders active assessments list based on the user's role and audience targeting rules.
     """
     if current_user.role == "student":
         student = db.query(Student).filter(Student.user_id == current_user.id).first()
@@ -140,10 +133,18 @@ def get_assessments_list(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Student profile record not found."
             )
-        return db.query(Assessment).filter(
+        all_published = db.query(Assessment).filter(
             Assessment.institute_id == student.institute_id,
             Assessment.is_published == True
         ).all()
+
+        filtered_tests = []
+        for t in all_published:
+            if t.target_type == "all" or not t.target_type:
+                filtered_tests.append(t)
+            elif t.target_type == "selected" and t.target_student_ids and student.id in t.target_student_ids:
+                filtered_tests.append(t)
+        return filtered_tests
 
     admin = db.query(InstituteAdmin).filter(InstituteAdmin.user_id == current_user.id).first()
     if not admin and current_user.role != "super_admin":
