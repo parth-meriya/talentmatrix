@@ -19,8 +19,9 @@ export default function FacultyAssessmentsPage() {
   const { token } = useAuth();
   const [assessments, setAssessments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [generatingAI, setGeneratingAI] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  
+
   // Creation States
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState("");
@@ -45,6 +46,25 @@ export default function FacultyAssessmentsPage() {
       fetchAssessments();
     }
   }, [token]);
+
+  const handleGenerateAIAssessment = async () => {
+    setMessage(null);
+    setGeneratingAI(true);
+    try {
+      const generated = await api.generateAssessmentFromResume();
+      setTitle(generated.suggested_title || "AI Resume-Tailored Placement Test");
+      setDescription(generated.suggested_description || "Auto-generated assessment based on candidate technical profile.");
+      setTimeLimit(generated.suggested_time_limit || 30);
+      setQuestions(generated.questions || []);
+
+      setCreating(true);
+      setMessage({ type: "success", text: "✨ Gemini AI auto-generated assessment questions from candidate resume!" });
+    } catch (err: any) {
+      setMessage({ type: "error", text: err.message || "Failed to generate AI assessment." });
+    } finally {
+      setGeneratingAI(false);
+    }
+  };
 
   const handleDeleteAssessment = async (id: number, titleStr: string) => {
     if (!confirm(`Are you sure you want to delete the assessment '${titleStr}'? This action cannot be undone.`)) {
@@ -128,13 +148,13 @@ export default function FacultyAssessmentsPage() {
       };
       await api.createAssessment(payload);
       setMessage({ type: "success", text: `Assessment '${title}' published successfully!` });
-      
+
       setTitle("");
       setDescription("");
       setTimeLimit(30);
       setQuestions([]);
       setCreating(false);
-      
+
       fetchAssessments();
     } catch (err: any) {
       alert(err.message || "Failed to create assessment.");
@@ -162,26 +182,46 @@ export default function FacultyAssessmentsPage() {
         </div>
       )}
 
-      <div className="flex justify-between items-center bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl">
+      {/* AI Generating Modal / Loading Bar */}
+      {generatingAI && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex flex-col items-center justify-center space-y-4">
+          <div className="w-16 h-16 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+          <h3 className="text-lg font-bold text-white tracking-wide">✨ Gemini AI Analysis in Progress...</h3>
+          <p className="text-xs text-slate-400 max-w-sm text-center">Parsing candidate resume technical skills and constructing customized MCQ assessment questions...</p>
+        </div>
+      )}
+
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">📝 Placement & Skill Assessments</h1>
-          <p className="text-xs text-slate-400 mt-1">Design mock or placement eligibility tests, configure questions, and manage active tests.</p>
+          <p className="text-xs text-slate-400 mt-1">Design mock or placement eligibility tests manually or auto-generate with Gemini AI from candidate resumes.</p>
         </div>
-        {!creating ? (
+        
+        <div className="flex flex-wrap gap-3">
           <button
-            onClick={() => setCreating(true)}
-            className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold rounded-2xl shadow-lg shadow-emerald-950/40 transition-all cursor-pointer"
+            onClick={handleGenerateAIAssessment}
+            disabled={generatingAI}
+            className="px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold rounded-2xl shadow-lg shadow-purple-950/40 transition-all cursor-pointer flex items-center gap-2"
           >
-            ➕ New Assessment
+            <span>✨ Auto-Generate with Gemini AI</span>
           </button>
-        ) : (
-          <button
-            onClick={() => setCreating(false)}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-2xl transition-all cursor-pointer"
-          >
-            View Active List
-          </button>
-        )}
+
+          {!creating ? (
+            <button
+              onClick={() => setCreating(true)}
+              className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold rounded-2xl shadow-lg shadow-emerald-950/40 transition-all cursor-pointer"
+            >
+              ➕ Manual Setup
+            </button>
+          ) : (
+            <button
+              onClick={() => setCreating(false)}
+              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-2xl transition-all cursor-pointer"
+            >
+              View Active List
+            </button>
+          )}
+        </div>
       </div>
 
       {!creating ? (
@@ -222,7 +262,7 @@ export default function FacultyAssessmentsPage() {
                 {assessments.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-center py-12 text-slate-500">
-                      No assessments registered. Click 'New Assessment' to add.
+                      No assessments registered. Click '✨ Auto-Generate with Gemini AI' or 'Manual Setup' to add.
                     </td>
                   </tr>
                 )}
@@ -233,8 +273,13 @@ export default function FacultyAssessmentsPage() {
       ) : (
         /* Create Assessment Form */
         <form onSubmit={handleCreateAssessment} className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
-          <h2 className="text-lg font-bold text-white border-b border-slate-800 pb-3">Configure Test Setup</h2>
-          
+          <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+            <h2 className="text-lg font-bold text-white">Configure Test Setup</h2>
+            <span className="text-xs text-purple-400 font-semibold bg-purple-500/10 px-3 py-1 rounded-full border border-purple-500/20">
+              ✨ Gemini AI Assisted Setup
+            </span>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="md:col-span-2">
               <label className="block text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Test Title</label>
@@ -271,7 +316,7 @@ export default function FacultyAssessmentsPage() {
           {/* Dynamic Question Builder */}
           <div className="space-y-6 border-t border-slate-800 pt-6">
             <div className="flex justify-between items-center">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Questions Panel</h3>
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Questions Panel ({questions.length} Items)</h3>
               <button
                 type="button"
                 onClick={handleAddQuestion}
