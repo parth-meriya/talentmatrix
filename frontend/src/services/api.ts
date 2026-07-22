@@ -219,6 +219,11 @@ export const api = {
     return res.data;
   },
   
+  deleteAssessment: async (id: number) => {
+    const res = await axiosInstance.delete(`assessments/${id}`);
+    return res.data;
+  },
+  
   submitAssessmentAnswers: async (id: number, answers: any) => {
     const res = await axiosInstance.post(`assessments/submit/${id}`, { answers });
     return res.data;

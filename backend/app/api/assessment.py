@@ -108,6 +108,35 @@ def get_assessment_detail(
         )
     return assessment
 
+@router.delete("/delete/{id}", response_model=Dict[str, Any])
+@router.delete("/{id}", response_model=Dict[str, Any])
+def delete_assessment(
+    id: int,
+    current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Deletes an assessment and all associated questions, options, and scores.
+    """
+    assessment = db.query(Assessment).filter(Assessment.id == id).first()
+    if not assessment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assessment record not found."
+        )
+
+    if current_user.role == "institute_admin":
+        admin = db.query(InstituteAdmin).filter(InstituteAdmin.user_id == current_user.id).first()
+        if admin and assessment.institute_id != admin.institute_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only delete assessments created by your institute."
+            )
+
+    db.delete(assessment)
+    db.commit()
+    return {"message": f"Assessment '{assessment.title}' deleted successfully."}
+
 @router.post("/submit/{id}", response_model=ScoreOut)
 def submit_assessment_answers(
     id: int,
