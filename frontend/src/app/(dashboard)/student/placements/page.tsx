@@ -189,6 +189,17 @@ export default function StudentPlacementsPage() {
                   <p className="text-xs font-medium text-emerald-400 mt-0.5">{d.role_title}</p>
                 </div>
 
+                {d.jd_url && (
+                  <a
+                    href={`http://127.0.0.1:8000${d.jd_url}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-semibold transition-all"
+                  >
+                    <span>📄 Download JD (PDF)</span>
+                  </a>
+                )}
+
                 <div className="pt-2 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-[11px]">
                   <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
                     <span className="text-slate-500 block">Min CGPA</span>

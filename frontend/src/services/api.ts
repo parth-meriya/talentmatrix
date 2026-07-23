@@ -354,6 +354,15 @@ export const api = {
     return res.data;
   },
 
+  uploadDriveJD: async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await axiosInstance.post("workflows/placement-drives/upload-jd", formData, {
+      headers: { "Content-Type": "multipart/form-data" }
+    });
+    return res.data;
+  },
+
   getPlacementDrives: async () => {
     const res = await axiosInstance.get("workflows/placement-drives");
     return res.data;

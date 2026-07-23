@@ -22,6 +22,8 @@ class PlacementDrive(Base):
     eligible_departments = Column(JSON, nullable=True)  # List of department names or IDs
     
     deadline = Column(DateTime, nullable=True)
+    jd_url = Column(String, nullable=True)
+    jd_file_name = Column(String, nullable=True)
     status = Column(String, default="active", index=True)  # active, closed, archived
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 

@@ -19,8 +19,11 @@ export default function InstitutePlacementsPage() {
     min_cgpa: 7.5,
     min_verification_score: 70.0,
     description: "",
-    deadline: ""
+    deadline: "",
+    jd_url: "",
+    jd_file_name: ""
   });
+  const [uploadingJD, setUploadingJD] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Applicant Drawer Modal States
@@ -45,6 +48,28 @@ export default function InstitutePlacementsPage() {
     }
   };
 
+  const handleJDUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      alert("Invalid file format. Job Description must be in PDF format (.pdf).");
+      return;
+    }
+    setUploadingJD(true);
+    try {
+      const res = await api.uploadDriveJD(file);
+      setFormData((prev) => ({
+        ...prev,
+        jd_url: res.jd_url,
+        jd_file_name: res.jd_file_name
+      }));
+    } catch (err: any) {
+      alert(err.message || "Failed to upload Job Description PDF.");
+    } finally {
+      setUploadingJD(false);
+    }
+  };
+
   const handleCreateDrive = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -62,7 +87,9 @@ export default function InstitutePlacementsPage() {
         min_cgpa: 7.5,
         min_verification_score: 70.0,
         description: "",
-        deadline: ""
+        deadline: "",
+        jd_url: "",
+        jd_file_name: ""
       });
       await fetchDrives();
     } catch (err: any) {
@@ -115,7 +142,7 @@ export default function InstitutePlacementsPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">💼 Placement Center & Recruitment Manager</h1>
-          <p className="text-xs text-slate-400 mt-1">Publish campus recruitment drives, set eligibility filters, inspect applicant verification scores, and advance candidates through interview pipelines.</p>
+          <p className="text-xs text-slate-400 mt-1">Publish campus recruitment drives with PDF Job Descriptions (JD), set eligibility filters, inspect applicant scores, and advance candidates.</p>
         </div>
         <button
           onClick={() => setModalOpen(true)}
@@ -153,6 +180,17 @@ export default function InstitutePlacementsPage() {
                   <p className="text-xs font-medium text-emerald-400 mt-0.5">{d.role_title}</p>
                 </div>
                 <p className="text-xs text-slate-400 line-clamp-2">{d.title}</p>
+
+                {d.jd_url && (
+                  <a
+                    href={`http://127.0.0.1:8000${d.jd_url}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-semibold transition-all"
+                  >
+                    <span>📄 Download JD (PDF)</span>
+                  </a>
+                )}
 
                 <div className="pt-2 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-[11px]">
                   <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
@@ -336,6 +374,39 @@ export default function InstitutePlacementsPage() {
                 />
               </div>
 
+              {/* PDF JD Upload Field */}
+              <div className="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-2">
+                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
+                  📄 Attach Job Description (PDF Format Only)
+                </label>
+
+                {formData.jd_file_name ? (
+                  <div className="flex items-center justify-between p-3 bg-purple-950/40 border border-purple-500/30 rounded-xl">
+                    <span className="text-xs font-bold text-purple-300">📄 {formData.jd_file_name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setFormData({ ...formData, jd_url: "", jd_file_name: "" })}
+                      className="text-xs font-bold text-red-400 hover:underline"
+                    >
+                      Remove ✕
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center p-4 border-2 border-dashed border-slate-800 hover:border-purple-500/50 rounded-xl cursor-pointer bg-slate-900 transition-all text-center">
+                    <span className="text-xs font-semibold text-slate-300">
+                      {uploadingJD ? "Uploading PDF..." : "Click to Upload JD PDF (.pdf)"}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf"
+                      disabled={uploadingJD}
+                      onChange={handleJDUpload}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+              </div>
+
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
                 <button
                   type="button"
@@ -346,8 +417,8 @@ export default function InstitutePlacementsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-bold"
+                  disabled={submitting || uploadingJD}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-bold transition-all cursor-pointer"
                 >
                   {submitting ? "Publishing..." : "Publish Drive"}
                 </button>

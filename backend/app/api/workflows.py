@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
+import os
+import uuid
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
@@ -37,6 +39,8 @@ class PlacementDriveCreateRequest(BaseModel):
     min_verification_score: float = 0.0
     eligible_departments: Optional[List[str]] = None
     deadline: Optional[str] = None
+    jd_url: Optional[str] = None
+    jd_file_name: Optional[str] = None
 
 class ApplicationStatusUpdateRequest(BaseModel):
     status: str  # applied, shortlisted, interview_scheduled, selected, rejected, offer_accepted
@@ -246,6 +250,42 @@ def review_resume(
 # 3. PLACEMENT DRIVE WORKFLOW
 # ==========================================
 
+@router.post("/placement-drives/upload-jd", response_model=Dict[str, Any])
+def upload_placement_drive_jd(
+    file: UploadFile = File(...),
+    current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Institute Admin uploads a Job Description (JD) document in PDF format.
+    """
+    file_ext = os.path.splitext(file.filename)[1].lower()
+    if file_ext != ".pdf":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid file format. Job Description must be a PDF file (.pdf)."
+        )
+
+    contents = file.file.read()
+    if len(contents) > 10 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File size exceeds maximum 10MB limit."
+        )
+
+    os.makedirs("static/jd", exist_ok=True)
+    safe_filename = f"{uuid.uuid4().hex}_{file.filename}"
+    file_path = os.path.join("static", "jd", safe_filename)
+    with open(file_path, "wb") as f:
+        f.write(contents)
+
+    jd_url = f"/static/jd/{safe_filename}"
+    return {
+        "jd_url": jd_url,
+        "jd_file_name": file.filename
+    }
+
+
 @router.post("/placement-drives/create", response_model=Dict[str, Any])
 def create_placement_drive(
     req: PlacementDriveCreateRequest,
@@ -253,7 +293,7 @@ def create_placement_drive(
     db: Session = Depends(get_db)
 ):
     """
-    Institute Admin creates a placement drive for candidates.
+    Institute Admin creates a placement drive for candidates with optional JD PDF.
     """
     institute_id = 1
     if current_user.role == "institute_admin":
@@ -280,7 +320,9 @@ def create_placement_drive(
         min_cgpa=req.min_cgpa,
         min_verification_score=req.min_verification_score,
         eligible_departments=req.eligible_departments,
-        deadline=deadline_dt
+        deadline=deadline_dt,
+        jd_url=req.jd_url,
+        jd_file_name=req.jd_file_name
     )
     db.add(drive)
     db.commit()
@@ -309,7 +351,7 @@ def get_placement_drives(
     db: Session = Depends(get_db)
 ):
     """
-    Retrieves placement drives with dynamic eligibility and application tracking.
+    Retrieves placement drives with dynamic eligibility, application tracking, and JD PDF links.
     """
     query = db.query(PlacementDrive).filter(PlacementDrive.status == "active")
 
@@ -364,6 +406,8 @@ def get_placement_drives(
             "has_applied": has_applied,
             "application_status": application_status,
             "applicant_count": apps_count,
+            "jd_url": d.jd_url,
+            "jd_file_name": d.jd_file_name,
             "deadline": d.deadline.strftime("%Y-%m-%d") if d.deadline else "Open",
             "created_at": d.created_at.strftime("%Y-%m-%d")
         })
