@@ -90,6 +90,11 @@ axiosInstance.interceptors.response.use(
 
     // Intercept 401 Unauthorized status errors
     if (error.response?.status === 401 && !originalRequest._retry) {
+      // Do not trigger refresh or redirect if the failing request is the login API call itself
+      if (originalRequest.url?.includes("auth/login")) {
+        return Promise.reject(error);
+      }
+
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -106,7 +111,7 @@ axiosInstance.interceptors.response.use(
 
       const refreshToken = typeof window !== "undefined" ? localStorage.getItem("tm_refresh_token") : null;
       if (!refreshToken) {
-        if (typeof window !== "undefined") {
+        if (typeof window !== "undefined" && window.location.pathname !== "/login") {
           localStorage.removeItem("tm_token");
           localStorage.removeItem("tm_refresh_token");
           localStorage.removeItem("tm_user");
@@ -116,8 +121,8 @@ axiosInstance.interceptors.response.use(
       }
 
       try {
-        // Resolve relative to root for refresh to bypass interceptor overrides
-        const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+        const cleanApiBase = API_BASE_URL.replace(/\/+$/, "");
+        const response = await axios.post(`${cleanApiBase}/auth/refresh`, {
           refresh_token: refreshToken,
         });
         
@@ -138,7 +143,7 @@ axiosInstance.interceptors.response.use(
         processQueue(refreshError, null);
         isRefreshing = false;
         
-        if (typeof window !== "undefined") {
+        if (typeof window !== "undefined" && window.location.pathname !== "/login") {
           localStorage.removeItem("tm_token");
           localStorage.removeItem("tm_refresh_token");
           localStorage.removeItem("tm_user");
