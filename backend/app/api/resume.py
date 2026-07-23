@@ -60,17 +60,32 @@ def log_activity(db: Session, user_id: int, action: str, module: str = "Resume")
 @router.post("/resumes/upload", response_model=Dict[str, Any])
 def upload_resume(
     file: UploadFile = File(...),
+    roll_number: Optional[str] = Form(None),
+    branch: Optional[str] = Form(None),
+    division: Optional[str] = Form(None),
+    passing_year: Optional[int] = Form(None),
     current_user: User = Depends(RoleChecker(["student"])),
     db: Session = Depends(get_db)
 ):
     """
-    Student uploads resume (PDF/DOCX <10MB).
+    Student uploads resume (PDF/DOCX <10MB) along with candidate details (Roll No, Branch, Division, Passing Year).
     Creates a new version (v1, v2, v3...), sets status to 'pending',
     preserves old active resume, parses ATS data, and alerts Institute Admin.
     """
     student = db.query(Student).filter(Student.user_id == current_user.id).first()
     if not student:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found.")
+
+    if roll_number is not None and roll_number.strip():
+        student.roll_number = roll_number.strip()
+    if branch is not None and branch.strip():
+        student.branch = branch.strip()
+        student.course = branch.strip()
+    if division is not None and division.strip():
+        student.division = division.strip()
+    if passing_year is not None:
+        student.passing_year = passing_year
+        student.graduation_year = passing_year
 
     # 1. File Validation
     file_ext = os.path.splitext(file.filename)[1].lower()

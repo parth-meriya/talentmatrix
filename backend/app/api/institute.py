@@ -59,8 +59,14 @@ def create_single_student(
         user_id=db_user.id,
         institute_id=admin.institute_id,
         enrollment_number=req.enrollment_number,
+        roll_number=req.roll_number,
+        branch=req.branch,
+        division=req.division,
+        passing_year=req.passing_year or req.graduation_year,
         full_name=req.full_name,
-        current_cgpa=req.current_cgpa or 0.0
+        current_cgpa=req.current_cgpa or 0.0,
+        course=req.course or req.branch,
+        graduation_year=req.passing_year or req.graduation_year
     )
     db.add(db_student)
     db.commit()
@@ -102,9 +108,15 @@ async def import_students_csv(
     for idx, row in enumerate(reader):
         email = row.get("email")
         password = row.get("password", "StudentPass123!")
-        enrollment_number = row.get("enrollment_number")
-        full_name = row.get("full_name")
+        enrollment_number = row.get("enrollment_number") or row.get("enrollment")
+        roll_number = row.get("roll_number") or row.get("roll_no") or row.get("roll")
+        branch = row.get("branch") or row.get("department") or row.get("course")
+        division = row.get("division") or row.get("div")
+        passing_year_str = row.get("passing_year") or row.get("graduation_year") or row.get("year")
+        full_name = row.get("full_name") or row.get("name")
         cgpa_str = row.get("cgpa", "0.0")
+
+        passing_year = int(passing_year_str) if passing_year_str and passing_year_str.isdigit() else None
         
         if not email or not enrollment_number or not full_name:
             errors.append(f"Row {idx+1}: Missing mandatory values (email, enrollment_number, or name).")
@@ -136,8 +148,14 @@ async def import_students_csv(
             user_id=db_user.id,
             institute_id=admin.institute_id,
             enrollment_number=enrollment_number,
+            roll_number=roll_number,
+            branch=branch,
+            division=division,
+            passing_year=passing_year,
             full_name=full_name,
-            current_cgpa=float(cgpa_str)
+            current_cgpa=float(cgpa_str),
+            course=branch,
+            graduation_year=passing_year
         )
         db.add(db_student)
         imported_count += 1
@@ -187,11 +205,15 @@ def download_student_report(
     data = [{
         "Name": s.full_name,
         "Enrollment": s.enrollment_number,
+        "Roll No": s.roll_number or "N/A",
+        "Branch": s.branch or s.course or "N/A",
+        "Division": s.division or "N/A",
+        "Passing Year": s.passing_year or s.graduation_year or "N/A",
         "CGPA": s.current_cgpa,
         "Created At": s.created_at.strftime("%Y-%m-%d") if s.created_at else ""
     } for s in students]
     
-    headers = ["Name", "Enrollment", "CGPA", "Created At"]
+    headers = ["Name", "Enrollment", "Roll No", "Branch", "Division", "Passing Year", "CGPA", "Created At"]
     
     if format.lower() == "excel":
         file_bytes = generate_excel_report(data, headers, sheet_name="Student Records")
@@ -218,7 +240,7 @@ def update_student_profile(
     db: Session = Depends(get_db)
 ):
     """
-    Updates student candidate profile parameters (Name, Enrollment Number, Course, CGPA, Semester, Dept).
+    Updates student candidate profile parameters (Name, Enrollment Number, Roll No, Branch, Div, Passing Year, CGPA).
     Recalculates Candidate Verification Score and updates audit history.
     """
     student = db.query(Student).filter((Student.id == student_id) | (Student.user_id == student_id)).first()
@@ -232,6 +254,10 @@ def update_student_profile(
 
     if req.full_name is not None: student.full_name = req.full_name
     if req.enrollment_number is not None: student.enrollment_number = req.enrollment_number
+    if req.roll_number is not None: student.roll_number = req.roll_number
+    if req.branch is not None: student.branch = req.branch; student.course = req.branch
+    if req.division is not None: student.division = req.division
+    if req.passing_year is not None: student.passing_year = req.passing_year; student.graduation_year = req.passing_year
     if req.current_cgpa is not None: student.current_cgpa = req.current_cgpa
     if req.course is not None: student.course = req.course
     if req.semester is not None: student.semester = req.semester

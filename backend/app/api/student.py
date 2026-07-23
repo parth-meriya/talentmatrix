@@ -44,8 +44,24 @@ def update_student_profile(
     
     if update_data.full_name is not None:
         student.full_name = update_data.full_name
+    if update_data.enrollment_number is not None:
+        student.enrollment_number = update_data.enrollment_number
+    if update_data.roll_number is not None:
+        student.roll_number = update_data.roll_number
+    if update_data.branch is not None:
+        student.branch = update_data.branch
+        student.course = update_data.branch
+    if update_data.division is not None:
+        student.division = update_data.division
+    if update_data.passing_year is not None:
+        student.passing_year = update_data.passing_year
+        student.graduation_year = update_data.passing_year
     if update_data.current_cgpa is not None:
         student.current_cgpa = update_data.current_cgpa
+    if update_data.course is not None:
+        student.course = update_data.course
+    if update_data.graduation_year is not None:
+        student.graduation_year = update_data.graduation_year
         
     db.commit()
     db.refresh(student)

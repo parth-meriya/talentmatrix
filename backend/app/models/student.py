@@ -21,6 +21,10 @@ class Student(Base):
     
     enrollment_number = Column(String, unique=True, index=True, nullable=False)
     student_id_number = Column(String, nullable=True)
+    roll_number = Column(String, nullable=True, index=True)
+    branch = Column(String, nullable=True, index=True)
+    division = Column(String, nullable=True)
+    passing_year = Column(Integer, nullable=True)
     full_name = Column(String, nullable=False, index=True)
     current_cgpa = Column(Float, default=0.0)
     course = Column(String, nullable=True)

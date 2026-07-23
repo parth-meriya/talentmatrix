@@ -26,6 +26,10 @@ export default function ManageStudentsPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [enrollmentNumber, setEnrollmentNumber] = useState("");
+  const [rollNumber, setRollNumber] = useState("");
+  const [branch, setBranch] = useState("");
+  const [division, setDivision] = useState("");
+  const [passingYear, setPassingYear] = useState<number | "">(2026);
   const [cgpa, setCgpa] = useState<number>(0.0);
 
   // Edit Student Modal State
@@ -33,6 +37,10 @@ export default function ManageStudentsPage() {
   const [editFormData, setEditFormData] = useState({
     full_name: "",
     enrollment_number: "",
+    roll_number: "",
+    branch: "",
+    division: "",
+    passing_year: 2026,
     current_cgpa: 0.0,
     course: "",
     semester: "",
@@ -75,7 +83,12 @@ export default function ManageStudentsPage() {
         email,
         password,
         enrollment_number: enrollmentNumber,
-        current_cgpa: cgpa
+        roll_number: rollNumber,
+        branch: branch,
+        division: division,
+        passing_year: passingYear ? Number(passingYear) : 2026,
+        current_cgpa: cgpa,
+        course: branch
       };
       await api.createStudent(payload);
       setSuccessMsg(`Student profile '${fullName}' (${enrollmentNumber}) created successfully!`);
@@ -84,6 +97,10 @@ export default function ManageStudentsPage() {
       setEmail("");
       setPassword("");
       setEnrollmentNumber("");
+      setRollNumber("");
+      setBranch("");
+      setDivision("");
+      setPassingYear(2026);
       setCgpa(0.0);
       setCreating(false);
 
@@ -98,11 +115,15 @@ export default function ManageStudentsPage() {
     setEditFormData({
       full_name: student.full_name || "",
       enrollment_number: student.enrollment_number || "",
+      roll_number: student.roll_number || "",
+      branch: student.branch || student.course || "",
+      division: student.division || "",
+      passing_year: student.passing_year || student.graduation_year || 2026,
       current_cgpa: student.current_cgpa || 0.0,
-      course: student.course || "",
+      course: student.course || student.branch || "",
       semester: student.semester || "",
-      department_name: student.department || student.course || "",
-      graduation_year: student.graduation_year || 2026,
+      department_name: student.department || student.course || student.branch || "",
+      graduation_year: student.passing_year || student.graduation_year || 2026,
       dob: student.dob || "",
       gender: student.gender || "",
       city: student.city || "",
@@ -215,9 +236,13 @@ export default function ManageStudentsPage() {
       const q = searchQuery.toLowerCase();
       const name = (st.full_name || "").toLowerCase();
       const enroll = (st.enrollment_number || "").toLowerCase();
+      const roll = (st.roll_number || "").toLowerCase();
+      const branch = (st.branch || "").toLowerCase();
+      const div = (st.division || "").toLowerCase();
+      const passYear = (st.passing_year || st.graduation_year || "").toString();
       const course = (st.course || "").toLowerCase();
       const dept = (st.department || "").toLowerCase();
-      const matchesSearch = name.includes(q) || enroll.includes(q) || course.includes(q) || dept.includes(q);
+      const matchesSearch = name.includes(q) || enroll.includes(q) || roll.includes(q) || branch.includes(q) || div.includes(q) || passYear.includes(q) || course.includes(q) || dept.includes(q);
       if (!matchesSearch) return false;
     }
 
@@ -550,28 +575,37 @@ export default function ManageStudentsPage() {
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-slate-950 text-slate-400 uppercase font-bold tracking-wider border-b border-slate-800">
-                  <th className="py-4 px-6">Name</th>
-                  <th className="py-4 px-6">Enrollment Number</th>
-                  <th className="py-4 px-6">CGPA</th>
-                  <th className="py-4 px-6">Skills / Status</th>
-                  <th className="py-4 px-6 text-right">Actions</th>
+                  <th className="py-4 px-4">Name</th>
+                  <th className="py-4 px-4">Enrollment Number</th>
+                  <th className="py-4 px-4">Roll No</th>
+                  <th className="py-4 px-4">Branch / Div</th>
+                  <th className="py-4 px-4">Passing Year</th>
+                  <th className="py-4 px-4">CGPA</th>
+                  <th className="py-4 px-4">Skills</th>
+                  <th className="py-4 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
                 {filteredStudents.map((st) => (
                   <tr key={st.id} className="hover:bg-slate-800/30 text-slate-300 font-medium transition-all">
-                    <td className="py-4 px-6">
+                    <td className="py-4 px-4">
                       <div className="font-bold text-white">{st.full_name}</div>
                       <div className="text-[10px] text-slate-400">{st.course || st.department || "Computer Science"}</div>
                     </td>
-                    <td className="py-4 px-6 font-mono text-slate-400">{st.enrollment_number}</td>
-                    <td className="py-4 px-6 text-emerald-400 font-bold font-mono">{st.current_cgpa ? st.current_cgpa.toFixed(2) : "0.00"}</td>
-                    <td className="py-4 px-6">
+                    <td className="py-4 px-4 font-mono text-slate-400">{st.enrollment_number}</td>
+                    <td className="py-4 px-4 font-mono text-purple-400 font-bold">{st.roll_number || "N/A"}</td>
+                    <td className="py-4 px-4">
+                      <span className="text-white font-bold">{st.branch || st.course || "N/A"}</span>
+                      {st.division && <span className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded ml-1 font-mono">Div {st.division}</span>}
+                    </td>
+                    <td className="py-4 px-4 font-mono text-amber-400 font-bold">{st.passing_year || st.graduation_year || "N/A"}</td>
+                    <td className="py-4 px-4 text-emerald-400 font-bold font-mono">{st.current_cgpa ? st.current_cgpa.toFixed(2) : "0.00"}</td>
+                    <td className="py-4 px-4">
                       <span className="bg-purple-500/10 text-purple-300 text-[10px] font-bold px-2.5 py-1 rounded-full border border-purple-500/30">
                         {st.skills?.length || 0} Skills
                       </span>
                     </td>
-                    <td className="py-4 px-6 text-right">
+                    <td className="py-4 px-4 text-right">
                       <button
                         type="button"
                         onClick={() => handleOpenEditModal(st)}
@@ -584,7 +618,7 @@ export default function ManageStudentsPage() {
                 ))}
                 {filteredStudents.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="text-center py-12 text-slate-500">
+                    <td colSpan={8} className="text-center py-12 text-slate-500">
                       No matching student records found for the applied search & filter criteria.
                     </td>
                   </tr>
@@ -632,6 +666,49 @@ export default function ManageStudentsPage() {
                 </div>
 
                 <div>
+                  <label className="block font-bold text-slate-300 mb-1">Roll Number</label>
+                  <input
+                    type="text"
+                    value={editFormData.roll_number}
+                    onChange={(e) => setEditFormData({ ...editFormData, roll_number: e.target.value })}
+                    placeholder="e.g. 21CS045"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Division / Sec</label>
+                  <input
+                    type="text"
+                    value={editFormData.division}
+                    onChange={(e) => setEditFormData({ ...editFormData, division: e.target.value })}
+                    placeholder="e.g. Div A"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Branch / Course</label>
+                  <input
+                    type="text"
+                    value={editFormData.branch}
+                    onChange={(e) => setEditFormData({ ...editFormData, branch: e.target.value, course: e.target.value })}
+                    placeholder="e.g. Computer Engineering"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Passing Year</label>
+                  <input
+                    type="number"
+                    value={editFormData.passing_year}
+                    onChange={(e) => setEditFormData({ ...editFormData, passing_year: parseInt(e.target.value) || 2026, graduation_year: parseInt(e.target.value) || 2026 })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500 font-mono"
+                  />
+                </div>
+
+                <div>
                   <label className="block font-bold text-slate-300 mb-1">Current CGPA</label>
                   <input
                     type="number"
@@ -640,38 +717,6 @@ export default function ManageStudentsPage() {
                     max="10"
                     value={editFormData.current_cgpa}
                     onChange={(e) => setEditFormData({ ...editFormData, current_cgpa: parseFloat(e.target.value) || 0 })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-300 mb-1">Course / Degree</label>
-                  <input
-                    type="text"
-                    value={editFormData.course}
-                    onChange={(e) => setEditFormData({ ...editFormData, course: e.target.value })}
-                    placeholder="e.g. B.Tech Computer Science"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-300 mb-1">Semester</label>
-                  <input
-                    type="text"
-                    value={editFormData.semester}
-                    onChange={(e) => setEditFormData({ ...editFormData, semester: e.target.value })}
-                    placeholder="e.g. Semester 6"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-300 mb-1">Graduation Year</label>
-                  <input
-                    type="number"
-                    value={editFormData.graduation_year}
-                    onChange={(e) => setEditFormData({ ...editFormData, graduation_year: parseInt(e.target.value) || 2026 })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
