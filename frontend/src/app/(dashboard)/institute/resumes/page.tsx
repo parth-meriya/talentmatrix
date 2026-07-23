@@ -102,6 +102,23 @@ export default function PendingResumesPage() {
     }
   };
 
+  const handleDeleteResume = async (resumeId: number, studentName: string, versionNumber: number) => {
+    if (!confirm(`Are you sure you want to delete Resume Version #${versionNumber} for ${studentName}? This action cannot be undone.`)) {
+      return;
+    }
+    setMessage(null);
+    // Optimistic UI Removal
+    setResumes((prev) => prev.filter((r) => r.id !== resumeId));
+    try {
+      await api.deleteResumeVersion(resumeId);
+      setMessage({ type: "success", text: `Resume Version #${versionNumber} for ${studentName} deleted successfully.` });
+      await fetchAllResumes(false);
+    } catch (err: any) {
+      setMessage({ type: "error", text: err.message || "Failed to delete resume version." });
+      await fetchAllResumes(false);
+    }
+  };
+
   // Derive counts
   const pendingCount = resumes.filter((r) => r.status === "pending").length;
   const approvedCount = resumes.filter((r) => r.status === "approved" || r.is_active).length;
@@ -335,17 +352,27 @@ export default function PendingResumesPage() {
               </div>
 
               {/* Inspect & Review Action Footer */}
-              <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between">
+              <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
                 <span className="text-[11px] text-slate-400 font-medium">
                   ATS Score: <strong className="text-emerald-400">{r.parsed_score || 85}/100</strong>
                 </span>
 
-                <button
-                  onClick={() => openReviewModal(r)}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/40 cursor-pointer"
-                >
-                  Inspect & Review 🔍
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteResume(r.id, r.student_name || "Candidate", r.version_number)}
+                    className="px-3 py-2 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-500/30 text-xs font-bold transition-all cursor-pointer"
+                  >
+                    🗑️ Delete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openReviewModal(r)}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/40 cursor-pointer"
+                  >
+                    Inspect & Review 🔍
+                  </button>
+                </div>
               </div>
             </div>
           ))}

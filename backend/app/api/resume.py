@@ -229,31 +229,50 @@ def get_resume_history(
 @router.delete("/resumes/version/{version_id}", response_model=Dict[str, Any])
 def delete_resume_version(
     version_id: int,
-    current_user: User = Depends(RoleChecker(["student"])),
+    current_user: User = Depends(RoleChecker(["student", "institute_admin", "super_admin"])),
     db: Session = Depends(get_db)
 ):
     """
     Deletes a specific resume version record.
-    Cannot delete if it is the sole active resume.
+    Allows Students (for non-sole active resumes) and Institute/Super Admins to clean up resumes.
     """
-    student = db.query(Student).filter(Student.user_id == current_user.id).first()
-    if not student:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found.")
-
-    resume = db.query(Resume).filter(Resume.id == version_id, Resume.student_id == student.id).first()
+    resume = db.query(Resume).filter(Resume.id == version_id).first()
     if not resume:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume version not found.")
 
-    if resume.is_active:
-        total_resumes = db.query(Resume).filter(Resume.student_id == student.id).count()
-        if total_resumes == 1:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot delete your only active resume. Upload a new version first.")
+    if current_user.role == "student":
+        student = db.query(Student).filter(Student.user_id == current_user.id).first()
+        if not student or resume.student_id != student.id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied.")
+
+        if resume.is_active:
+            total_resumes = db.query(Resume).filter(Resume.student_id == student.id).count()
+            if total_resumes == 1:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot delete your only active resume. Upload a new version first.")
+
+    was_active = resume.is_active
+    student_id = resume.student_id
+    version_num = resume.version_number
 
     db.delete(resume)
     db.commit()
 
-    log_activity(db, current_user.id, f"Deleted Resume Version #{resume.version_number}")
-    return {"message": f"Resume Version #{resume.version_number} deleted."}
+    # If active resume was deleted, set latest remaining resume as active
+    if was_active:
+        remaining_latest = db.query(Resume).filter(Resume.student_id == student_id).order_by(Resume.id.desc()).first()
+        if remaining_latest:
+            remaining_latest.is_active = True
+            remaining_latest.status = "approved"
+            db.commit()
+
+    # Recalculate Candidate Verification Score
+    try:
+        calculate_verification_score(db, student_id, reason_event=f"Resume v{version_num} Deleted")
+    except Exception:
+        pass
+
+    log_activity(db, current_user.id, f"Deleted Resume Version #{version_num}")
+    return {"message": f"Resume Version #{version_num} deleted successfully."}
 
 
 # ==========================================
