@@ -149,7 +149,7 @@ axiosInstance.interceptors.response.use(
     }
     
     // Parse error response payload cleanly
-    let detail = "Server is waking up or unreachable. Please retry in a few seconds.";
+    let detail = "Unable to connect to server. Please verify backend server is active.";
     if (error.response?.data?.detail) {
       const d = error.response.data.detail;
       if (typeof d === "string") {
@@ -159,7 +159,7 @@ axiosInstance.interceptors.response.use(
       } else {
         detail = JSON.stringify(d);
       }
-    } else if (error.message && error.message !== "Network Error") {
+    } else if (error.message) {
       detail = error.message;
     }
     return Promise.reject(new Error(detail));

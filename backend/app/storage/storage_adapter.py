@@ -36,12 +36,19 @@ class StorageAdapter:
                 print(f"Supabase storage upload skipped/failed: {e}")
 
         # Local static directory fallback
-        upload_dir = "static/resumes"
-        os.makedirs(upload_dir, exist_ok=True)
+        os.makedirs("static/resumes", exist_ok=True)
+        os.makedirs("backend/static/resumes", exist_ok=True)
         unique_name = f"{uuid.uuid4().hex}_{file_name}"
-        filepath = os.path.join(upload_dir, unique_name)
-        with open(filepath, "wb") as f:
+        
+        filepath1 = os.path.join("static", "resumes", unique_name)
+        with open(filepath1, "wb") as f:
             f.write(file_content)
+
+        if os.path.exists("backend/static/resumes"):
+            filepath2 = os.path.join("backend", "static", "resumes", unique_name)
+            with open(filepath2, "wb") as f:
+                f.write(file_content)
+
         return f"/static/resumes/{unique_name}"
 
 storage_adapter = StorageAdapter()

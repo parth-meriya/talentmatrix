@@ -56,7 +56,7 @@ class ResumeAnalysisService:
         
         try:
             result = ai.generate_structured(
-                prompt=f"Analyze this resume text:\n{extracted_text}",
+                prompt=f"Analyze this resume text:\n{extracted_text[:2000]}",
                 response_schema=ResumeAnalysisSchema,
                 system_instruction=system_instruction
             )
