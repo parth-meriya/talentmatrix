@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { api, getFileUrl } from "@/services/api";
+import { api, getFileUrl, downloadFile } from "@/services/api";
 
 export default function InstitutePlacementsPage() {
   const [drives, setDrives] = useState<any[]>([]);
@@ -255,14 +255,13 @@ export default function InstitutePlacementsPage() {
                 <p className="text-xs text-slate-400 line-clamp-2">{d.title}</p>
 
                 {d.jd_url && (
-                  <a
-                    href={getFileUrl(d.jd_url)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-semibold transition-all"
+                  <button
+                    type="button"
+                    onClick={() => downloadFile(d.jd_url, d.jd_file_name || `${d.company_name}_JD.pdf`)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-semibold transition-all cursor-pointer"
                   >
                     <span>📄 Download JD (PDF)</span>
-                  </a>
+                  </button>
                 )}
 
                 <div className="pt-2 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-[11px]">
@@ -335,15 +334,14 @@ export default function InstitutePlacementsPage() {
 
                         <td className="py-4 px-4">
                           {app.resume_file_url ? (
-                            <a
-                              href={getFileUrl(app.resume_file_url)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-purple-300 hover:text-purple-200 font-semibold block text-[11px] hover:underline cursor-pointer flex items-center gap-1"
+                            <button
+                              type="button"
+                              onClick={() => downloadFile(app.resume_file_url, app.resume_file_name || `${app.student_name}_Resume`)}
+                              className="text-purple-300 hover:text-purple-200 font-semibold text-[11px] hover:underline cursor-pointer flex items-center gap-1 text-left"
                             >
                               <span>📄 {app.resume_file_name || "Resume"} (v{app.resume_version || 1})</span>
-                              <span>↗</span>
-                            </a>
+                              <span>📥</span>
+                            </button>
                           ) : (
                             <span className="text-slate-500 text-[10px]">Default Profile</span>
                           )}

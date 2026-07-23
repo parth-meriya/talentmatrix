@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { api, getFileUrl } from "@/services/api";
+import { api, getFileUrl, downloadFile } from "@/services/api";
 
 export default function StudentPlacementsPage() {
   const [drives, setDrives] = useState<any[]>([]);
@@ -190,14 +190,13 @@ export default function StudentPlacementsPage() {
                 </div>
 
                 {d.jd_url && (
-                  <a
-                    href={getFileUrl(d.jd_url)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-semibold transition-all"
+                  <button
+                    type="button"
+                    onClick={() => downloadFile(d.jd_url, d.jd_file_name || `${d.company_name}_JD.pdf`)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-semibold transition-all cursor-pointer"
                   >
                     <span>📄 Download JD (PDF)</span>
-                  </a>
+                  </button>
                 )}
 
                 <div className="pt-2 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-[11px]">

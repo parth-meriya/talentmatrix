@@ -21,11 +21,38 @@ export const getFileUrl = (url: string | null | undefined): string => {
     return url;
   }
   const cleanPath = url.startsWith("/") ? url : `/${url}`;
-  let host = "localhost";
+  let host = "127.0.0.1";
   if (typeof window !== "undefined" && window.location.hostname) {
     host = window.location.hostname;
   }
   return `http://${host}:8000${cleanPath}`;
+};
+
+export const downloadFile = async (fileUrl: string | null | undefined, defaultFileName?: string) => {
+  if (!fileUrl) {
+    alert("File URL is missing.");
+    return;
+  }
+  try {
+    const fullUrl = getFileUrl(fileUrl);
+    const response = await fetch(fullUrl);
+    if (!response.ok) {
+      throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+    }
+    const blob = await response.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    const cleanFileName = defaultFileName || fileUrl.split("/").pop() || "document";
+    link.download = cleanFileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 100);
+  } catch (err: any) {
+    console.warn("Direct blob download failed, opening fallback tab:", err);
+    window.open(getFileUrl(fileUrl), "_blank");
+  }
 };
 
 // Request Interceptor: Attach current token to headers
