@@ -15,7 +15,7 @@ export default function ManageStudentsPage() {
 
   // Search & Advanced Filter State
   const [searchQuery, setSearchQuery] = useState("");
-  const [showFilterDrawer, setShowFilterDrawer] = useState(false);
+  const [showFilterDrawer, setShowFilterDrawer] = useState(true); // Default open for maximum visibility
   const [selectedCourse, setSelectedCourse] = useState("all");
   const [minCgpaFilter, setMinCgpaFilter] = useState<number>(0);
   const [minSkillsFilter, setMinSkillsFilter] = useState<number>(0);
@@ -439,7 +439,7 @@ export default function ManageStudentsPage() {
                 )}
               </div>
 
-              {/* Filter Button */}
+              {/* Filter Toggle Button */}
               <button
                 type="button"
                 onClick={() => setShowFilterDrawer(!showFilterDrawer)}
@@ -449,9 +449,9 @@ export default function ManageStudentsPage() {
                     : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700"
                 }`}
               >
-                <span>🔍 Filter</span>
+                <span>🔍 Filter Controls</span>
                 {activeFiltersCount > 0 && (
-                  <span className="bg-emerald-500 text-slate-950 text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center">
+                  <span className="bg-emerald-500 text-slate-950 text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center">
                     {activeFiltersCount}
                   </span>
                 )}
@@ -459,15 +459,17 @@ export default function ManageStudentsPage() {
             </div>
           </div>
 
-          {/* Expandable Advanced Filter Drawer */}
+          {/* Prominent Candidate Filter Controls Drawer */}
           {showFilterDrawer && (
-            <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="bg-slate-950/90 border border-emerald-500/30 rounded-2xl p-5 space-y-4 shadow-xl">
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">🎯 Filter Candidates</h3>
+                <h3 className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
+                  🎯 Candidate Filters & Criteria
+                </h3>
                 {activeFiltersCount > 0 && (
                   <button
                     onClick={resetAllFilters}
-                    className="text-[11px] text-amber-400 hover:text-amber-300 font-bold transition-all"
+                    className="text-[11px] text-amber-400 hover:text-amber-300 font-bold transition-all cursor-pointer"
                   >
                     🔄 Reset All Filters
                   </button>
@@ -477,7 +479,7 @@ export default function ManageStudentsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
                 {/* Course Filter */}
                 <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Course / Dept</label>
+                  <label className="block text-slate-400 font-semibold mb-1">Course / Department</label>
                   <select
                     value={selectedCourse}
                     onChange={(e) => setSelectedCourse(e.target.value)}
@@ -494,7 +496,7 @@ export default function ManageStudentsPage() {
 
                 {/* Min CGPA Filter */}
                 <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Minimum CGPA</label>
+                  <label className="block text-slate-400 font-semibold mb-1">Minimum CGPA Cutoff</label>
                   <select
                     value={minCgpaFilter}
                     onChange={(e) => setMinCgpaFilter(parseFloat(e.target.value))}
@@ -512,7 +514,7 @@ export default function ManageStudentsPage() {
 
                 {/* Min Skills Filter */}
                 <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Skills Count</label>
+                  <label className="block text-slate-400 font-semibold mb-1">Verified Skills</label>
                   <select
                     value={minSkillsFilter}
                     onChange={(e) => setMinSkillsFilter(parseInt(e.target.value))}
@@ -527,7 +529,7 @@ export default function ManageStudentsPage() {
 
                 {/* Graduation Year */}
                 <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Graduation Year</label>
+                  <label className="block text-slate-400 font-semibold mb-1">Passing Batch Year</label>
                   <select
                     value={selectedGradYear}
                     onChange={(e) => setSelectedGradYear(e.target.value)}
