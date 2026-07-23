@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
+from fastapi.responses import FileResponse
 import os
 import uuid
 from sqlalchemy.orm import Session
@@ -262,9 +263,22 @@ def review_resume(
     }
 
 
-# ==========================================
-# 3. PLACEMENT DRIVE WORKFLOW
-# ==========================================
+@router.get("/download-file")
+def download_file_endpoint(path: str = Query(...)):
+    """
+    Directly streams and downloads files (resumes or JDs) with proper attachment headers.
+    """
+    clean_path = path.lstrip("/")
+    if not os.path.exists(clean_path):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Requested file not found on server.")
+    
+    filename = os.path.basename(clean_path)
+    return FileResponse(
+        path=clean_path,
+        filename=filename,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+    )
+
 
 @router.post("/placement-drives/upload-jd", response_model=Dict[str, Any])
 def upload_placement_drive_jd(
