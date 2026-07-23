@@ -490,11 +490,6 @@ export const api = {
   },
 
   // Sprint 2 Assessment & Placement Extensions
-  createAssessment: async (data: any) => {
-    const res = await axiosInstance.post("assessments/create", data);
-    return res.data;
-  },
-
   submitAssessmentAnswers: async (assessmentId: number, data: any) => {
     const res = await axiosInstance.post(`assessments/submit/${assessmentId}`, data);
     return res.data;
