@@ -298,6 +298,7 @@ def download_file_endpoint(path: str = Query(...), db: Session = Depends(get_db)
         candidate_name = "Student Candidate"
         parsed_data = None
         orig_filename = file_basename
+        student_details = {}
 
         if matching_resume:
             orig_filename = matching_resume.file_name or file_basename
@@ -305,6 +306,17 @@ def download_file_endpoint(path: str = Query(...), db: Session = Depends(get_db)
             student = db.query(Student).filter(Student.id == matching_resume.student_id).first()
             if student:
                 candidate_name = student.full_name or "Student Candidate"
+                from app.models.user import User
+                from app.models.student import Department
+                user = db.query(User).filter(User.id == student.user_id).first()
+                dept = db.query(Department).filter(Department.id == student.department_id).first() if student.department_id else None
+                
+                student_details = {
+                    "enrollment_number": student.enrollment_number,
+                    "department": dept.name if dept else "Computer Science",
+                    "cgpa": student.current_cgpa,
+                    "email": user.email if user else None
+                }
 
         try:
             target_gen_path = candidates[0]
@@ -312,7 +324,8 @@ def download_file_endpoint(path: str = Query(...), db: Session = Depends(get_db)
                 file_path=target_gen_path,
                 candidate_name=candidate_name,
                 file_name=orig_filename,
-                parsed_data=parsed_data
+                parsed_data=parsed_data,
+                student_details=student_details
             )
         except Exception as e:
             raise HTTPException(

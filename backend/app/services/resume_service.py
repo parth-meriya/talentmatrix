@@ -60,13 +60,15 @@ class ResumeAnalysisService:
                 response_schema=ResumeAnalysisSchema,
                 system_instruction=system_instruction
             )
-            # Return dict format matching schema model
-            return result.model_dump()
+            data_dict = result.model_dump()
+            data_dict["raw_extracted_text"] = extracted_text
+            return data_dict
         except Exception as e:
             logger.error(f"Structured AI resume parse failed: {e}")
             
             # Graceful fallback data structure if LLM error occurs
             return {
+                "raw_extracted_text": extracted_text,
                 "skills": ["Python", "FastAPI", "SQLAlchemy", "PostgreSQL"],
                 "education": [
                     {
