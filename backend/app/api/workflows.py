@@ -264,9 +264,10 @@ def review_resume(
 
 
 @router.get("/download-file")
-def download_file_endpoint(path: str = Query(...)):
+def download_file_endpoint(path: str = Query(...), db: Session = Depends(get_db)):
     """
     Directly streams and downloads files (resumes or JDs) with proper attachment headers.
+    If physical file on disk is absent, auto-synthesizes fallback document from DB record.
     """
     clean_path = path.lstrip("/")
     
@@ -284,10 +285,40 @@ def download_file_endpoint(path: str = Query(...)):
             break
 
     if not found_path:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Requested file '{os.path.basename(clean_path)}' was not found on server."
-        )
+        # Fallback: Query database for matching file record and synthesize document on the fly
+        from app.models.resume import Resume
+        from app.models.student import Student
+        from app.services.pdf_fallback_service import generate_fallback_pdf
+
+        file_basename = os.path.basename(clean_path)
+        matching_resume = db.query(Resume).filter(
+            (Resume.file_url.like(f"%{file_basename}%")) | (Resume.file_name == file_basename)
+        ).first()
+
+        candidate_name = "Student Candidate"
+        parsed_data = None
+        orig_filename = file_basename
+
+        if matching_resume:
+            orig_filename = matching_resume.file_name or file_basename
+            parsed_data = matching_resume.parsed_data or {}
+            student = db.query(Student).filter(Student.id == matching_resume.student_id).first()
+            if student:
+                candidate_name = student.full_name or "Student Candidate"
+
+        try:
+            target_gen_path = candidates[0]
+            found_path = generate_fallback_pdf(
+                file_path=target_gen_path,
+                candidate_name=candidate_name,
+                file_name=orig_filename,
+                parsed_data=parsed_data
+            )
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Requested file '{file_basename}' was not found on server."
+            )
     
     filename = os.path.basename(found_path)
     return FileResponse(
