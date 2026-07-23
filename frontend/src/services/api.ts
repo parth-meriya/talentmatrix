@@ -268,6 +268,55 @@ export const api = {
     const res = await axiosInstance.post("assessments/create", data);
     return res.data;
   },
+
+  // Sprint 3: AI Career Coach
+  getCoachDashboard: async () => {
+    const res = await axiosInstance.get("coach/dashboard");
+    return res.data;
+  },
+
+  askCoachChat: async (query: string) => {
+    const res = await axiosInstance.post("coach/chat", { query });
+    return res.data;
+  },
+
+  // Sprint 3: Learning & Skill Roadmaps
+  getRoadmaps: async () => {
+    const res = await axiosInstance.get("learning/roadmaps");
+    return res.data;
+  },
+
+  getRoadmapDetails: async (pathId: number) => {
+    const res = await axiosInstance.get(`learning/roadmaps/${pathId}`);
+    return res.data;
+  },
+
+  completeLesson: async (lessonId: number) => {
+    const res = await axiosInstance.post(`learning/lessons/${lessonId}/complete`);
+    return res.data;
+  },
+
+  // Sprint 3: Gamification & Leaderboard
+  getGamificationProfile: async () => {
+    const res = await axiosInstance.get("gamification/profile");
+    return res.data;
+  },
+
+  getLeaderboard: async (limit: number = 10) => {
+    const res = await axiosInstance.get(`gamification/leaderboard?limit=${limit}`);
+    return res.data;
+  },
+
+  // Sprint 3: Multi-Tenant Skill Analytics
+  getInstituteSkillsAnalytics: async () => {
+    const res = await axiosInstance.get("analytics/institute/skills");
+    return res.data;
+  },
+
+  getAdminLearningAnalytics: async () => {
+    const res = await axiosInstance.get("analytics/admin/learning");
+    return res.data;
+  },
   
   generateAssessmentFromResume: async (data?: { custom_prompt?: string; student_id?: number; resume_id?: number }) => {
     const res = await axiosInstance.post("assessments/generate-from-resume", data || {});
