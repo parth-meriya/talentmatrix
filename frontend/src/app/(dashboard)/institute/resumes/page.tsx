@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { api } from "@/services/api";
+import { api, getFileUrl } from "@/services/api";
 
 export default function PendingResumesPage() {
   const [resumes, setResumes] = useState<any[]>([]);
@@ -126,7 +126,7 @@ export default function PendingResumesPage() {
                 </div>
                 <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800/80 flex items-center justify-between">
                   <span className="text-xs text-emerald-400 font-medium truncate max-w-[200px]">📎 {r.file_name}</span>
-                  <a href={r.file_url} target="_blank" rel="noreferrer" className="text-xs font-bold text-slate-300 hover:text-white hover:underline">
+                  <a href={getFileUrl(r.file_url)} target="_blank" rel="noreferrer" className="text-xs font-bold text-slate-300 hover:text-white hover:underline">
                     View Resume ↗
                   </a>
                 </div>

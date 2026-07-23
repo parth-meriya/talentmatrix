@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { api } from "@/services/api";
+import { api, getFileUrl } from "@/services/api";
 
 export default function StudentPlacementsPage() {
   const [drives, setDrives] = useState<any[]>([]);
@@ -191,7 +191,7 @@ export default function StudentPlacementsPage() {
 
                 {d.jd_url && (
                   <a
-                    href={`http://127.0.0.1:8000${d.jd_url}`}
+                    href={getFileUrl(d.jd_url)}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-semibold transition-all"

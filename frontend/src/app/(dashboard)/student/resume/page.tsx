@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { api } from "@/services/api";
+import { api, getFileUrl } from "@/services/api";
 
 export default function StudentResumePage() {
   const [activeResume, setActiveResume] = useState<any>(null);
@@ -230,7 +230,7 @@ export default function StudentResumePage() {
 
                   <div className="flex items-center justify-between pt-2">
                     <a
-                      href={activeResume.file_url}
+                      href={getFileUrl(activeResume.file_url)}
                       target="_blank"
                       rel="noreferrer"
                       className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition-all"
@@ -282,7 +282,7 @@ export default function StudentResumePage() {
                         }`}>
                           {ver.status?.replace("_", " ")}
                         </span>
-                        <a href={ver.file_url} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-white font-bold">
+                        <a href={getFileUrl(ver.file_url)} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-white font-bold">
                           View ↗
                         </a>
                         <button

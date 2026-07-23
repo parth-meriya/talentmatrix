@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { api } from "@/services/api";
+import { api, getFileUrl } from "@/services/api";
 
 export default function InstitutePlacementsPage() {
   const [drives, setDrives] = useState<any[]>([]);
@@ -183,7 +183,7 @@ export default function InstitutePlacementsPage() {
 
                 {d.jd_url && (
                   <a
-                    href={`http://127.0.0.1:8000${d.jd_url}`}
+                    href={getFileUrl(d.jd_url)}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-semibold transition-all"
@@ -261,10 +261,16 @@ export default function InstitutePlacementsPage() {
                         </td>
 
                         <td className="py-4 px-4">
-                          {app.resume_file_name ? (
-                            <span className="text-purple-300 font-semibold block text-[11px]">
-                              📄 {app.resume_file_name} (v{app.resume_version})
-                            </span>
+                          {app.resume_file_url ? (
+                            <a
+                              href={getFileUrl(app.resume_file_url)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-purple-300 hover:text-purple-200 font-semibold block text-[11px] hover:underline cursor-pointer flex items-center gap-1"
+                            >
+                              <span>📄 {app.resume_file_name || "Resume"} (v{app.resume_version || 1})</span>
+                              <span>↗</span>
+                            </a>
                           ) : (
                             <span className="text-slate-500 text-[10px]">Default Profile</span>
                           )}

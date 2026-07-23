@@ -15,6 +15,19 @@ export const axiosInstance = axios.create({
   timeout: 45000,
 });
 
+export const getFileUrl = (url: string | null | undefined): string => {
+  if (!url) return "#";
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    return url;
+  }
+  const cleanPath = url.startsWith("/") ? url : `/${url}`;
+  let host = "localhost";
+  if (typeof window !== "undefined" && window.location.hostname) {
+    host = window.location.hostname;
+  }
+  return `http://${host}:8000${cleanPath}`;
+};
+
 // Request Interceptor: Attach current token to headers
 axiosInstance.interceptors.request.use(
   (config) => {

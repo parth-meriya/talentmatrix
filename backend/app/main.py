@@ -27,6 +27,7 @@ app.add_middleware(
 
 # Mount files server downloads dir
 os.makedirs("static/resumes", exist_ok=True)
+os.makedirs("static/jd", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # Include routers
