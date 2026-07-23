@@ -9,7 +9,7 @@ from app.auth.security import hash_password
 from app.models.user import User
 from app.models.student import Student
 from app.models.institute import InstituteAdmin
-from app.schemas.student import StudentOut, StudentCreate
+from app.schemas.student import StudentOut, StudentCreate, StudentUpdate
 from app.utils.report_generator import generate_csv_report, generate_excel_report
 from typing import List, Dict, Any
 
@@ -210,7 +210,6 @@ def download_student_report(
 
 
 @router.put("/students/{student_id}", response_model=Dict[str, Any])
-@router.put("/institutes/students/{student_id}", response_model=Dict[str, Any])
 def update_student_profile(
     student_id: int,
     req: StudentUpdate,
