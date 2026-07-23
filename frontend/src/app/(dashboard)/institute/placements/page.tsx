@@ -23,6 +23,12 @@ export default function InstitutePlacementsPage() {
   });
   const [submitting, setSubmitting] = useState(false);
 
+  // Applicant Drawer Modal States
+  const [selectedDriveForApplicants, setSelectedDriveForApplicants] = useState<any>(null);
+  const [applicants, setApplicants] = useState<any[]>([]);
+  const [loadingApplicants, setLoadingApplicants] = useState(false);
+  const [updatingAppId, setUpdatingAppId] = useState<number | null>(null);
+
   useEffect(() => {
     fetchDrives();
   }, []);
@@ -66,6 +72,33 @@ export default function InstitutePlacementsPage() {
     }
   };
 
+  const handleOpenApplicantsDrawer = async (drive: any) => {
+    setSelectedDriveForApplicants(drive);
+    setLoadingApplicants(true);
+    try {
+      const list = await api.getDriveApplicants(drive.id);
+      setApplicants(list || []);
+    } catch (err: any) {
+      alert("Failed to load applicants list.");
+    } finally {
+      setLoadingApplicants(false);
+    }
+  };
+
+  const handleUpdateStatus = async (appId: number, newStatus: string) => {
+    setUpdatingAppId(appId);
+    try {
+      await api.updateApplicationStatus(appId, { status: newStatus });
+      const updatedList = await api.getDriveApplicants(selectedDriveForApplicants.id);
+      setApplicants(updatedList || []);
+      fetchDrives();
+    } catch (err: any) {
+      alert(err.message || "Failed to update application status.");
+    } finally {
+      setUpdatingAppId(null);
+    }
+  };
+
   return (
     <div className="space-y-8 pb-12">
       {/* Toast Alert */}
@@ -74,15 +107,15 @@ export default function InstitutePlacementsPage() {
           message.type === "success" ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-300" : "bg-red-950/40 border-red-500/40 text-red-300"
         }`}>
           <p className="font-medium">{message.text}</p>
-          <button onClick={() => setMessage(null)} className="text-xs">✕</button>
+          <button onClick={() => setMessage(null)} className="text-xs font-bold">✕</button>
         </div>
       )}
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">💼 Placement Drives & Recruitment Pipeline</h1>
-          <p className="text-xs text-slate-400 mt-1">Publish campus recruitment drives, set eligibility filters, and track candidate applications.</p>
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">💼 Placement Center & Recruitment Manager</h1>
+          <p className="text-xs text-slate-400 mt-1">Publish campus recruitment drives, set eligibility filters, inspect applicant verification scores, and advance candidates through interview pipelines.</p>
         </div>
         <button
           onClick={() => setModalOpen(true)}
@@ -97,7 +130,6 @@ export default function InstitutePlacementsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
           <div className="h-64 bg-slate-800/40 rounded-3xl" />
           <div className="h-64 bg-slate-800/40 rounded-3xl" />
-          <div className="h-64 bg-slate-800/40 rounded-3xl" />
         </div>
       ) : drives.length === 0 ? (
         <div className="bg-slate-900/40 border border-slate-800/80 rounded-3xl p-12 text-center space-y-4">
@@ -108,13 +140,13 @@ export default function InstitutePlacementsPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {drives.map((d: any) => (
-            <div key={d.id} className="bg-slate-900/60 border border-slate-800 hover:border-emerald-500/40 rounded-3xl p-6 space-y-4 transition-all flex flex-col justify-between">
+            <div key={d.id} className="bg-slate-900/60 border border-slate-800 hover:border-emerald-500/40 rounded-3xl p-6 space-y-4 transition-all flex flex-col justify-between shadow-xl">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                     {d.package_lpa} LPA
                   </span>
-                  <span className="text-[11px] text-slate-500 font-mono">Deadline: {d.deadline}</span>
+                  <span className="text-[11px] text-slate-500 font-mono">Deadline: {d.deadline || "Open"}</span>
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-white">{d.company_name}</h3>
@@ -135,13 +167,104 @@ export default function InstitutePlacementsPage() {
               </div>
 
               <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-400">
-                  👥 {d.applicant_count} Applicants
-                </span>
+                <button
+                  onClick={() => handleOpenApplicantsDrawer(d)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                >
+                  <span>👥 Applicants ({d.applicant_count})</span>
+                </button>
                 <span className="text-xs font-bold text-emerald-400">Active ●</span>
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Applicant Management Drawer / Modal */}
+      {selectedDriveForApplicants && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-4xl w-full p-6 md:p-8 space-y-6 shadow-2xl overflow-y-auto max-h-[90vh]">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div>
+                <h3 className="text-lg font-bold text-white">👥 Applicants Roster: {selectedDriveForApplicants.company_name}</h3>
+                <p className="text-xs text-slate-400 mt-0.5">{selectedDriveForApplicants.role_title} ({selectedDriveForApplicants.package_lpa} LPA)</p>
+              </div>
+              <button onClick={() => setSelectedDriveForApplicants(null)} className="text-slate-400 hover:text-white">✕</button>
+            </div>
+
+            {loadingApplicants ? (
+              <div className="py-12 text-center text-xs text-slate-400">Loading candidate roster...</div>
+            ) : applicants.length === 0 ? (
+              <div className="py-12 text-center text-xs text-slate-500">No student applications submitted yet for this drive.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-950 text-slate-400 uppercase font-bold tracking-wider border-b border-slate-800">
+                      <th className="py-3.5 px-4">Student Candidate</th>
+                      <th className="py-3.5 px-4">Verification Badge</th>
+                      <th className="py-3.5 px-4">Resume Version</th>
+                      <th className="py-3.5 px-4">Pipeline Status</th>
+                      <th className="py-3.5 px-4 text-right">Advance Stage</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {applicants.map((app: any) => (
+                      <tr key={app.id} className="hover:bg-slate-800/30 text-slate-300 font-medium">
+                        <td className="py-4 px-4">
+                          <strong className="text-white block">{app.student_name}</strong>
+                          <span className="text-[10px] text-slate-400 font-mono">{app.enrollment_number} | CGPA: {app.cgpa}</span>
+                        </td>
+
+                        <td className="py-4 px-4">
+                          <span className="bg-emerald-500/10 text-emerald-300 text-[10px] font-bold px-2.5 py-1 rounded-full border border-emerald-500/30">
+                            {app.badge} ({app.overall_score}%)
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-4">
+                          {app.resume_file_name ? (
+                            <span className="text-purple-300 font-semibold block text-[11px]">
+                              📄 {app.resume_file_name} (v{app.resume_version})
+                            </span>
+                          ) : (
+                            <span className="text-slate-500 text-[10px]">Default Profile</span>
+                          )}
+                        </td>
+
+                        <td className="py-4 px-4">
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                            app.status === "selected" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30" :
+                            app.status === "rejected" ? "bg-red-500/10 text-red-400 border border-red-500/30" :
+                            app.status === "shortlisted" ? "bg-blue-500/10 text-blue-400 border border-blue-500/30" :
+                            app.status === "interview_scheduled" ? "bg-purple-500/10 text-purple-300 border border-purple-500/30" :
+                            "bg-slate-800 text-slate-300"
+                          }`}>
+                            {app.status.replace("_", " ")}
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-4 text-right">
+                          <select
+                            value={app.status}
+                            disabled={updatingAppId === app.id}
+                            onChange={(e) => handleUpdateStatus(app.id, e.target.value)}
+                            className="bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                          >
+                            <option value="applied">Applied</option>
+                            <option value="shortlisted">Shortlisted</option>
+                            <option value="interview_scheduled">Interview Scheduled</option>
+                            <option value="selected">Offered / Selected</option>
+                            <option value="rejected">Reject</option>
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

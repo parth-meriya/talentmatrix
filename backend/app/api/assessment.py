@@ -67,6 +67,64 @@ def generate_assessment_from_candidate_resume(
     return generated_result
 
 
+class PracticeGenerateRequest(BaseModel):
+    topic: str = "General Aptitude"
+    num_questions: Optional[int] = 5
+
+@router.post("/practice/generate", response_model=AssessmentDetailOut)
+def generate_practice_assessment(
+    req: PracticeGenerateRequest,
+    current_user: User = Depends(RoleChecker(["student"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Allows students to generate an on-the-fly AI Practice assessment for self-learning.
+    Does not register as an official institute test.
+    """
+    student = db.query(Student).filter(Student.user_id == current_user.id).first()
+    if not student:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found.")
+
+    prompt_str = f"{req.topic} with {req.num_questions or 5} questions"
+    generated = ai_assessment_generator.generate_from_resume_text(custom_prompt=prompt_str)
+
+    assessment = Assessment(
+        institute_id=student.institute_id,
+        title=f"Practice: {generated.get('suggested_title', req.topic)}",
+        description=generated.get('suggested_description', 'Self-practice assessment.'),
+        time_limit=generated.get('suggested_time_limit', 15),
+        is_published=True,
+        is_practice=True,
+        pass_cutoff_percentage=60.0,
+        target_type="selected",
+        target_student_ids=[student.id]
+    )
+    db.add(assessment)
+    db.flush()
+
+    for q_data in generated.get("questions", []):
+        q = Question(
+            assessment_id=assessment.id,
+            question_text=q_data.get("question_text", ""),
+            points=int(q_data.get("points", 5)),
+            question_type="mcq"
+        )
+        db.add(q)
+        db.flush()
+
+        for opt_data in q_data.get("options", []):
+            opt = Option(
+                question_id=q.id,
+                option_text=opt_data.get("option_text", ""),
+                is_correct=opt_data.get("is_correct", False)
+            )
+            db.add(opt)
+
+    db.commit()
+    db.refresh(assessment)
+    return assessment
+
+
 @router.post("/create", response_model=AssessmentOut)
 def create_assessment(
     req: AssessmentCreate,
@@ -86,6 +144,8 @@ def create_assessment(
         time_limit=req.time_limit,
         start_time=req.start_time,
         end_time=req.end_time,
+        is_practice=req.is_practice or False,
+        pass_cutoff_percentage=req.pass_cutoff_percentage or 60.0,
         target_type=req.target_type or "all",
         target_student_ids=req.target_student_ids,
         is_published=True

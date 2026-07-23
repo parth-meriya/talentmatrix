@@ -35,6 +35,8 @@ class AssessmentCreate(BaseModel):
     time_limit: int = 30
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
+    is_practice: bool = False
+    pass_cutoff_percentage: float = 60.0
     target_type: str = "all"  # "all" or "selected"
     target_student_ids: Optional[List[int]] = None
     questions: List[QuestionCreate] = []
@@ -48,6 +50,8 @@ class AssessmentOut(BaseModel):
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
     is_published: bool
+    is_practice: bool = False
+    pass_cutoff_percentage: float = 60.0
     target_type: Optional[str] = "all"
     target_student_ids: Optional[List[int]] = None
     created_at: datetime

@@ -371,14 +371,18 @@ def get_placement_drives(
     return result
 
 
+class ApplyDriveRequest(BaseModel):
+    resume_id: Optional[int] = None
+
 @router.post("/placement-drives/{drive_id}/apply", response_model=Dict[str, Any])
 def apply_placement_drive(
     drive_id: int,
+    req: Optional[ApplyDriveRequest] = None,
     current_user: User = Depends(RoleChecker(["student"])),
     db: Session = Depends(get_db)
 ):
     """
-    Student applies for an active placement drive.
+    Student applies for an active placement drive with an optional resume choice.
     """
     student = db.query(Student).filter(Student.user_id == current_user.id).first()
     if not student:
@@ -396,9 +400,16 @@ def apply_placement_drive(
     if existing:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You have already applied for this placement drive.")
 
+    chosen_resume_id = req.resume_id if req else None
+    if not chosen_resume_id:
+        active_res = db.query(Resume).filter(Resume.student_id == student.id, Resume.is_active == True).first()
+        if active_res:
+            chosen_resume_id = active_res.id
+
     app = PlacementApplication(
         drive_id=drive.id,
         student_id=student.id,
+        resume_id=chosen_resume_id,
         status="applied"
     )
     db.add(app)
@@ -415,6 +426,46 @@ def apply_placement_drive(
         "application_id": app.id,
         "status": "applied"
     }
+
+
+@router.get("/placement-drives/{drive_id}/applicants", response_model=List[Dict[str, Any]])
+def get_drive_applicants(
+    drive_id: int,
+    current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Renders roster of applicants for a specific placement drive for Institute Admin review.
+    """
+    apps = db.query(PlacementApplication).filter(PlacementApplication.drive_id == drive_id).all()
+    result = []
+    for a in apps:
+        st = db.query(Student).filter(Student.id == a.student_id).first()
+        if not st:
+            continue
+        
+        v_score = db.query(VerificationScore).filter(VerificationScore.student_id == st.id).first()
+        res = db.query(Resume).filter(Resume.id == a.resume_id).first() if a.resume_id else None
+
+        result.append({
+            "id": a.id,
+            "drive_id": a.drive_id,
+            "student_id": st.id,
+            "student_name": st.full_name,
+            "enrollment_number": st.enrollment_number,
+            "cgpa": st.current_cgpa,
+            "status": a.status,
+            "overall_score": v_score.overall_score if v_score else 70.0,
+            "badge": v_score.badge if v_score else "Pending",
+            "resume_id": a.resume_id,
+            "resume_file_name": res.file_name if res else None,
+            "resume_version": res.version_number if res else None,
+            "resume_file_url": res.file_url if res else None,
+            "interview_date": a.interview_date.strftime("%Y-%m-%d %H:%M") if a.interview_date else None,
+            "notes": a.notes,
+            "applied_at": a.applied_at.strftime("%Y-%m-%d")
+        })
+    return result
 
 
 @router.patch("/placement-applications/{app_id}/status", response_model=Dict[str, Any])

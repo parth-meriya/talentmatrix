@@ -359,8 +359,18 @@ export const api = {
     return res.data;
   },
 
-  applyPlacementDrive: async (driveId: number) => {
-    const res = await axiosInstance.post(`workflows/placement-drives/${driveId}/apply`);
+  generatePracticeAssessment: async (data: { topic: string; num_questions?: number }) => {
+    const res = await axiosInstance.post("assessments/practice/generate", data);
+    return res.data;
+  },
+
+  applyPlacementDrive: async (driveId: number, data?: { resume_id?: number }) => {
+    const res = await axiosInstance.post(`workflows/placement-drives/${driveId}/apply`, data || {});
+    return res.data;
+  },
+
+  getDriveApplicants: async (driveId: number) => {
+    const res = await axiosInstance.get(`workflows/placement-drives/${driveId}/applicants`);
     return res.data;
   },
 

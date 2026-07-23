@@ -36,6 +36,7 @@ class PlacementApplication(Base):
     id = Column(Integer, primary_key=True, index=True)
     drive_id = Column(Integer, ForeignKey("placement_drives.id", ondelete="CASCADE"), nullable=False, index=True)
     student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    resume_id = Column(Integer, ForeignKey("resumes.id", ondelete="SET NULL"), nullable=True, index=True)
     
     # Workflow Statuses: applied, shortlisted, interview_scheduled, selected, rejected, offer_accepted
     status = Column(String, default="applied", index=True)
@@ -48,6 +49,7 @@ class PlacementApplication(Base):
     # Relationships
     drive = relationship("PlacementDrive", back_populates="applications")
     student = relationship("Student")
+    resume = relationship("Resume")
 
 
 class ResumeReview(Base):
