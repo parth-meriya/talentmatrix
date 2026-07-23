@@ -269,12 +269,29 @@ def download_file_endpoint(path: str = Query(...)):
     Directly streams and downloads files (resumes or JDs) with proper attachment headers.
     """
     clean_path = path.lstrip("/")
-    if not os.path.exists(clean_path):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Requested file not found on server.")
     
-    filename = os.path.basename(clean_path)
+    candidates = [
+        clean_path,
+        os.path.join("backend", clean_path),
+        os.path.join("..", clean_path),
+        os.path.abspath(clean_path)
+    ]
+    
+    found_path = None
+    for cand in candidates:
+        if os.path.exists(cand) and os.path.isfile(cand):
+            found_path = cand
+            break
+
+    if not found_path:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Requested file '{os.path.basename(clean_path)}' was not found on server."
+        )
+    
+    filename = os.path.basename(found_path)
     return FileResponse(
-        path=clean_path,
+        path=found_path,
         filename=filename,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'}
     )
@@ -303,11 +320,18 @@ def upload_placement_drive_jd(
             detail="File size exceeds maximum 10MB limit."
         )
 
-    os.makedirs("static/jd", exist_ok=True)
     safe_filename = f"{uuid.uuid4().hex}_{file.filename}"
-    file_path = os.path.join("static", "jd", safe_filename)
-    with open(file_path, "wb") as f:
+
+    # Ensure static directories exist in both root and backend
+    os.makedirs("static/jd", exist_ok=True)
+    os.makedirs("backend/static/jd", exist_ok=True)
+
+    with open(os.path.join("static", "jd", safe_filename), "wb") as f:
         f.write(contents)
+
+    if os.path.exists("backend/static/jd"):
+        with open(os.path.join("backend", "static", "jd", safe_filename), "wb") as f:
+            f.write(contents)
 
     jd_url = f"/static/jd/{safe_filename}"
     return {
