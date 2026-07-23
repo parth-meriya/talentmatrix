@@ -734,3 +734,196 @@ def get_student_verification_score(
         "badge": score.badge,
         "updated_at": score.updated_at.strftime("%Y-%m-%d %H:%M")
     }
+
+
+# ==========================================
+# 5. INTERVIEW & OFFER MANAGEMENT APIS
+# ==========================================
+
+class ScheduleInterviewRequest(BaseModel):
+    application_id: int
+    interview_type: str = "Technical"  # Online, Offline, Technical, HR, Group Discussion
+    meeting_link: Optional[str] = None
+    venue: Optional[str] = None
+    scheduled_at: str  # ISO string
+    instructions: Optional[str] = None
+
+@router.post("/interviews/schedule", response_model=Dict[str, Any])
+def schedule_interview(
+    req: ScheduleInterviewRequest,
+    current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Institute Admin schedules an interview for a candidate application.
+    Automatically updates application status to 'interview_scheduled' and notifies student.
+    """
+    app = db.query(PlacementApplication).filter(PlacementApplication.id == req.application_id).first()
+    if not app:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Placement application not found.")
+
+    drive = db.query(PlacementDrive).filter(PlacementDrive.id == app.drive_id).first()
+    student = db.query(Student).filter(Student.id == app.student_id).first()
+
+    scheduled_dt = datetime.fromisoformat(req.scheduled_at.replace("Z", "+00:00"))
+
+    from app.models.workflow import Interview
+    interview = Interview(
+        application_id=app.id,
+        drive_id=app.drive_id,
+        student_id=app.student_id,
+        interview_type=req.interview_type,
+        meeting_link=req.meeting_link,
+        venue=req.venue,
+        scheduled_at=scheduled_dt,
+        instructions=req.instructions,
+        status="scheduled"
+    )
+    db.add(interview)
+
+    app.status = "interview_scheduled"
+    app.interview_date = scheduled_dt
+    db.commit()
+
+    if student and drive:
+        notify_user(
+            db, student.user_id,
+            f"Interview Scheduled: {drive.company_name} 🗓️",
+            f"Your {req.interview_type} interview for {drive.company_name} is scheduled for {scheduled_dt.strftime('%b %d, %Y %I:%M %p')}."
+        )
+
+    return {
+        "message": f"Interview scheduled for {student.full_name if student else 'Candidate'}.",
+        "interview_id": interview.id,
+        "scheduled_at": scheduled_dt.strftime("%Y-%m-%d %H:%M")
+    }
+
+
+@router.post("/placement-applications/{app_id}/upload-offer", response_model=Dict[str, Any])
+def upload_offer_letter(
+    app_id: int,
+    file: UploadFile = File(...),
+    salary_offered: Optional[float] = Query(0.0),
+    joining_date: Optional[str] = Query(None),
+    current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Institute Admin uploads official Offer Letter PDF for a candidate application.
+    Updates application status to 'offer_released' and notifies student.
+    """
+    app = db.query(PlacementApplication).filter(PlacementApplication.id == app_id).first()
+    if not app:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Placement application not found.")
+
+    file_ext = os.path.splitext(file.filename)[1].lower()
+    if file_ext != ".pdf":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Offer Letter must be a PDF document (.pdf).")
+
+    contents = file.file.read()
+    safe_filename = f"offer_{uuid.uuid4().hex}_{file.filename}"
+
+    os.makedirs("static/offers", exist_ok=True)
+    os.makedirs("backend/static/offers", exist_ok=True)
+
+    with open(os.path.join("static", "offers", safe_filename), "wb") as f:
+        f.write(contents)
+    if os.path.exists("backend/static/offers"):
+        with open(os.path.join("backend", "static", "offers", safe_filename), "wb") as f:
+            f.write(contents)
+
+    offer_url = f"/static/offers/{safe_filename}"
+    app.offer_letter_url = offer_url
+    app.status = "offer_released"
+    if salary_offered:
+        app.salary_offered = salary_offered
+    if joining_date:
+        try:
+            app.joining_date = datetime.fromisoformat(joining_date.replace("Z", "+00:00"))
+        except Exception:
+            pass
+
+    db.commit()
+
+    student = db.query(Student).filter(Student.id == app.student_id).first()
+    drive = db.query(PlacementDrive).filter(PlacementDrive.id == app.drive_id).first()
+    if student and drive:
+        notify_user(
+            db, student.user_id,
+            f"Offer Letter Released 🎉 - {drive.company_name}",
+            f"Congratulations! {drive.company_name} has issued your official Offer Letter ({app.salary_offered or drive.package_lpa} LPA). Review and accept now."
+        )
+
+    return {
+        "message": "Offer Letter uploaded successfully.",
+        "offer_letter_url": offer_url,
+        "status": "offer_released"
+    }
+
+
+@router.put("/placement-applications/{app_id}/accept-offer", response_model=Dict[str, Any])
+def accept_placement_offer(
+    app_id: int,
+    current_user: User = Depends(RoleChecker(["student"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Student accepts an official placement offer letter.
+    """
+    student = db.query(Student).filter(Student.user_id == current_user.id).first()
+    if not student:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found.")
+
+    app = db.query(PlacementApplication).filter(PlacementApplication.id == app_id, PlacementApplication.student_id == student.id).first()
+    if not app:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Placement application not found.")
+
+    app.status = "offer_accepted"
+    app.offer_accepted_at = datetime.now(timezone.utc)
+    db.commit()
+
+    drive = db.query(PlacementDrive).filter(PlacementDrive.id == app.drive_id).first()
+    log_activity(db, current_user.id, f"Accepted Offer from {drive.company_name if drive else 'Company'}")
+    
+    # Notify Institute Admins
+    admins = db.query(InstituteAdmin).filter(InstituteAdmin.institute_id == student.institute_id).all()
+    for ap in admins:
+        notify_user(
+            db, ap.user_id,
+            f"Placement Offer Accepted 🎉",
+            f"Student {student.full_name} ({student.enrollment_number}) has accepted the placement offer from {drive.company_name if drive else 'Company'}."
+        )
+
+    return {
+        "message": f"Congratulations! You have accepted the placement offer from {drive.company_name if drive else 'Company'}.",
+        "status": "offer_accepted"
+    }
+
+
+@router.put("/placement-applications/{app_id}/decline-offer", response_model=Dict[str, Any])
+def decline_placement_offer(
+    app_id: int,
+    current_user: User = Depends(RoleChecker(["student"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Student declines a placement offer letter.
+    """
+    student = db.query(Student).filter(Student.user_id == current_user.id).first()
+    if not student:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found.")
+
+    app = db.query(PlacementApplication).filter(PlacementApplication.id == app_id, PlacementApplication.student_id == student.id).first()
+    if not app:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Placement application not found.")
+
+    app.status = "offer_declined"
+    db.commit()
+
+    drive = db.query(PlacementDrive).filter(PlacementDrive.id == app.drive_id).first()
+    log_activity(db, current_user.id, f"Declined Offer from {drive.company_name if drive else 'Company'}")
+
+    return {
+        "message": f"Placement offer from {drive.company_name if drive else 'Company'} declined.",
+        "status": "offer_declined"
+    }

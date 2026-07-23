@@ -23,6 +23,10 @@ export default function FacultyAssessmentsPage() {
   const [generatingAI, setGeneratingAI] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
+  // Analytics View Modal
+  const [analyticsData, setAnalyticsData] = useState<any | null>(null);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+
   // Gemini AI Prompting & Selection States
   const [customPrompt, setCustomPrompt] = useState("");
   const [selectedStudentForAI, setSelectedStudentForAI] = useState<string>("");
@@ -31,7 +35,10 @@ export default function FacultyAssessmentsPage() {
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("Technical");
+  const [instructions, setInstructions] = useState("");
   const [timeLimit, setTimeLimit] = useState(30);
+  const [cutoff, setCutoff] = useState(60.0);
   const [targetType, setTargetType] = useState<"all" | "selected">("all");
   const [targetStudentIds, setTargetStudentIds] = useState<number[]>([]);
   const [questions, setQuestions] = useState<QuestionInput[]>([]);
@@ -88,6 +95,19 @@ export default function FacultyAssessmentsPage() {
     }
   };
 
+  const openAnalytics = async (assessmentId: number) => {
+    setLoadingAnalytics(true);
+    setAnalyticsData(null);
+    try {
+      const data = await api.getAssessmentAnalytics(assessmentId);
+      setAnalyticsData(data);
+    } catch (err: any) {
+      setMessage({ type: "error", text: err.message || "Failed to load assessment analytics." });
+    } finally {
+      setLoadingAnalytics(false);
+    }
+  };
+
   const handleDeleteAssessment = async (id: number, titleStr: string) => {
     if (!confirm(`Are you sure you want to delete the assessment '${titleStr}'? This action cannot be undone.`)) {
       return;
@@ -102,19 +122,15 @@ export default function FacultyAssessmentsPage() {
     }
   };
 
-  const handleToggleTargetStudent = (sId: number) => {
-    setTargetStudentIds((prev) =>
-      prev.includes(sId) ? prev.filter((id) => id !== sId) : [...prev, sId]
-    );
-  };
-
   const handleAddQuestion = () => {
-    setQuestions((prev) => [
-      ...prev,
+    setQuestions([
+      ...questions,
       {
         question_text: "",
-        points: 5,
+        points: 1,
         options: [
+          { option_text: "", is_correct: true },
+          { option_text: "", is_correct: false },
           { option_text: "", is_correct: false },
           { option_text: "", is_correct: false }
         ]
@@ -122,89 +138,67 @@ export default function FacultyAssessmentsPage() {
     ]);
   };
 
-  const handleRemoveQuestion = (qIdx: number) => {
-    setQuestions((prev) => prev.filter((_, idx) => idx !== qIdx));
+  const handleQuestionTextChange = (qIndex: number, text: string) => {
+    const updated = [...questions];
+    updated[qIndex].question_text = text;
+    setQuestions(updated);
   };
 
-  const handleQuestionTextChange = (qIdx: number, val: string) => {
-    setQuestions((prev) => {
-      const updated = [...prev];
-      updated[qIdx].question_text = val;
-      return updated;
+  const handleOptionTextChange = (qIndex: number, oIndex: number, text: string) => {
+    const updated = [...questions];
+    updated[qIndex].options[oIndex].option_text = text;
+    setQuestions(updated);
+  };
+
+  const handleOptionCorrectChange = (qIndex: number, oIndex: number) => {
+    const updated = [...questions];
+    updated[qIndex].options.forEach((opt, idx) => {
+      opt.is_correct = idx === oIndex;
     });
+    setQuestions(updated);
   };
 
-  const handleAddOption = (qIdx: number) => {
-    setQuestions((prev) => {
-      const updated = [...prev];
-      updated[qIdx].options.push({ option_text: "", is_correct: false });
-      return updated;
-    });
+  const handleRemoveQuestion = (qIndex: number) => {
+    setQuestions(questions.filter((_, idx) => idx !== qIndex));
   };
 
-  const handleOptionTextChange = (qIdx: number, oIdx: number, val: string) => {
-    setQuestions((prev) => {
-      const updated = [...prev];
-      updated[qIdx].options[oIdx].option_text = val;
-      return updated;
-    });
-  };
-
-  const handleToggleOptionCorrect = (qIdx: number, oIdx: number) => {
-    setQuestions((prev) => {
-      const updated = [...prev];
-      updated[qIdx].options.forEach((opt, idx) => {
-        opt.is_correct = idx === oIdx;
-      });
-      return updated;
-    });
-  };
-
-  const handleCreateAssessment = async (e: React.FormEvent) => {
+  const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (questions.length === 0) {
-      alert("Must add at least 1 question before saving.");
+    if (!title) {
+      setMessage({ type: "error", text: "Please enter an assessment title." });
       return;
     }
-    if (targetType === "selected" && targetStudentIds.length === 0) {
-      alert("Please select at least one student candidate when targeting Particular Students.");
+    if (questions.length === 0) {
+      setMessage({ type: "error", text: "Assessment must contain at least one question." });
       return;
     }
 
+    setMessage(null);
     try {
-      const payload = {
+      await api.createAssessment({
         title,
         description,
+        category,
+        instructions,
         time_limit: timeLimit,
+        pass_cutoff_percentage: cutoff,
+        is_published: true,
         target_type: targetType,
         target_student_ids: targetType === "selected" ? targetStudentIds : [],
         questions
-      };
-      await api.createAssessment(payload);
-      setMessage({ type: "success", text: `Assessment '${title}' published successfully!` });
+      });
 
+      setMessage({ type: "success", text: `Assessment '${title}' created & published to students!` });
+      setCreating(false);
       setTitle("");
       setDescription("");
-      setTimeLimit(30);
+      setInstructions("");
       setQuestions([]);
-      setTargetType("all");
-      setTargetStudentIds([]);
-      setCreating(false);
-
-      fetchAssessmentsAndStudents();
+      await fetchAssessmentsAndStudents();
     } catch (err: any) {
-      alert(err.message || "Failed to create assessment.");
+      setMessage({ type: "error", text: err.message || "Failed to create assessment." });
     }
   };
-
-  if (loading && assessments.length === 0) {
-    return (
-      <div className="flex flex-col gap-4 animate-pulse">
-        <div className="h-10 bg-slate-800 rounded w-1/3" />
-        <div className="h-64 bg-slate-800 rounded" />
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-8 pb-12">
@@ -218,323 +212,317 @@ export default function FacultyAssessmentsPage() {
         </div>
       )}
 
-      {/* AI Generating Modal / Loading Overlay */}
-      {generatingAI && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex flex-col items-center justify-center space-y-4">
-          <div className="w-16 h-16 border-4 border-purple-500 border-t-transparent rounded-full animate-spin" />
-          <h3 className="text-lg font-bold text-white tracking-wide">✨ Gemini AI Constructing Assessment...</h3>
-          <p className="text-xs text-slate-400 max-w-sm text-center">Synthesizing topic prompt instructions, parsing technical skills, and building customized MCQ question sheets...</p>
-        </div>
-      )}
-
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl">
+      {/* Header */}
+      <div className="bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">📝 Placement & Skill Assessments</h1>
-          <p className="text-xs text-slate-400 mt-1">Prompt Gemini AI to build custom tests (e.g. Aptitude/Tech) or generate resume-tailored tests for all or selected students.</p>
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">📝 Assessment Center & Question Bank</h1>
+          <p className="text-xs text-slate-400 mt-1">Design technical & aptitude assessments, construct custom test banks, or use Gemini AI for instant generation.</p>
         </div>
-        
-        <div className="flex flex-wrap gap-3">
-          {!creating ? (
-            <button
-              onClick={() => setCreating(true)}
-              className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold rounded-2xl shadow-lg shadow-emerald-950/40 transition-all cursor-pointer"
-            >
-              ➕ New Assessment
-            </button>
-          ) : (
-            <button
-              onClick={() => setCreating(false)}
-              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-2xl transition-all cursor-pointer"
-            >
-              View Active List
-            </button>
-          )}
-        </div>
+        <button
+          onClick={() => {
+            setCreating(!creating);
+            if (!creating && questions.length === 0) handleAddQuestion();
+          }}
+          className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-lg shadow-emerald-950/40 transition-all cursor-pointer flex items-center gap-2 self-start md:self-auto"
+        >
+          <span>{creating ? "✕ Close Builder" : "➕ Create New Assessment"}</span>
+        </button>
       </div>
 
-      {/* Gemini AI Generator Console (Visible when setting up) */}
-      {creating && (
-        <div className="bg-gradient-to-r from-purple-950/40 via-indigo-950/30 to-slate-900/60 border border-purple-500/30 rounded-3xl p-6 md:p-8 space-y-4 shadow-xl">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-purple-300 uppercase tracking-wider flex items-center gap-2">
-              <span>✨ Gemini AI Test Generator Console</span>
-            </h2>
-            <span className="text-[10px] text-purple-400 bg-purple-500/10 px-2.5 py-1 rounded-full border border-purple-500/20 font-bold">
-              PROMPT ASSISTED
-            </span>
-          </div>
+      {/* Gemini AI Test Generator Panel */}
+      <div className="bg-gradient-to-br from-purple-950/40 via-slate-900/80 to-indigo-950/40 border border-purple-500/30 rounded-3xl p-6 space-y-4">
+        <div className="flex items-center gap-2">
+          <span className="text-xl">✨</span>
+          <h3 className="text-sm font-extrabold text-purple-300 uppercase tracking-wider">Gemini AI Test Generation Suite</h3>
+        </div>
+        <p className="text-xs text-slate-400">Generate structured test questions from custom prompt topics or directly from a candidate student resume.</p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-slate-300 text-xs font-bold uppercase tracking-wider mb-2">
-                1. Custom Topic Prompt (e.g., "Aptitude & Math Test" or "React & Node.js")
-              </label>
-              <input
-                type="text"
-                value={customPrompt}
-                onChange={(e) => setCustomPrompt(e.target.value)}
-                placeholder="e.g., Create an Aptitude, Logical Reasoning & Quantitative Math test"
-                className="w-full bg-slate-950 border border-purple-500/30 text-slate-100 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-purple-400"
-              />
-            </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <input
+            type="text"
+            value={customPrompt}
+            onChange={(e) => setCustomPrompt(e.target.value)}
+            placeholder="Prompt e.g., 'Aptitude & Logical Reasoning (10 Questions)'"
+            className="md:col-span-2 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+          />
 
-            <div>
-              <label className="block text-slate-300 text-xs font-bold uppercase tracking-wider mb-2">
-                2. Student Resume Focus (Optional Candidate Context)
-              </label>
-              <select
-                value={selectedStudentForAI}
-                onChange={(e) => setSelectedStudentForAI(e.target.value)}
-                className="w-full bg-slate-950 border border-purple-500/30 text-slate-100 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-purple-400"
-              >
-                <option value="">🌐 General Campus Test (No Specific Resume)</option>
-                {students.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    👤 {s.full_name} ({s.enrollment_number || `ID ${s.id}`}) - {s.department || "Student"}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleGenerateAIAssessment}
-            disabled={generatingAI}
-            className="w-full py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold rounded-2xl text-xs tracking-wider uppercase transition-all shadow-lg shadow-purple-950/50 cursor-pointer flex items-center justify-center gap-2"
+          <select
+            value={selectedStudentForAI}
+            onChange={(e) => setSelectedStudentForAI(e.target.value)}
+            className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 cursor-pointer"
           >
-            <span>🚀 Generate Test Questions with Gemini AI</span>
-          </button>
+            <option value="">🎯 All Eligible Candidates</option>
+            {students.map((st) => (
+              <option key={st.id} value={st.id}>
+                👤 {st.full_name} ({st.enrollment_number})
+              </option>
+            ))}
+          </select>
         </div>
-      )}
 
-      {!creating ? (
-        /* List Assessments */
-        <div className="bg-slate-900/60 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-950 text-slate-400 uppercase font-bold tracking-wider border-b border-slate-800">
-                  <th className="py-4 px-6">Test Title</th>
-                  <th className="py-4 px-6">Description</th>
-                  <th className="py-4 px-6">Time Limit</th>
-                  <th className="py-4 px-6">Audience Target</th>
-                  <th className="py-4 px-6">Status</th>
-                  <th className="py-4 px-6 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {assessments.map((as) => (
-                  <tr key={as.id} className="hover:bg-slate-800/30 text-slate-300 font-medium transition-all">
-                    <td className="py-4 px-6 text-white font-bold">{as.title}</td>
-                    <td className="py-4 px-6 text-slate-400 truncate max-w-xs">{as.description || "N/A"}</td>
-                    <td className="py-4 px-6 font-mono text-slate-300">{as.time_limit} Mins</td>
-                    <td className="py-4 px-6">
-                      {as.target_type === "selected" ? (
-                        <span className="bg-purple-500/10 text-purple-300 text-[10px] font-bold px-2.5 py-1 rounded-full border border-purple-500/30">
-                          👤 Selected Students ({as.target_student_ids?.length || 0})
-                        </span>
-                      ) : (
-                        <span className="bg-blue-500/10 text-blue-300 text-[10px] font-bold px-2.5 py-1 rounded-full border border-blue-500/30">
-                          🌐 All Campus Students
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-4 px-6">
-                      <span className="bg-emerald-500/10 text-emerald-400 text-[10px] uppercase font-bold px-2.5 py-1 rounded-full border border-emerald-500/30">
-                        Published
-                      </span>
-                    </td>
-                    <td className="py-4 px-6 text-right">
-                      <button
-                        onClick={() => handleDeleteAssessment(as.id, as.title)}
-                        className="px-3.5 py-1.5 rounded-xl bg-red-950/40 hover:bg-red-900/60 border border-red-500/40 text-red-300 text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ml-auto"
-                      >
-                        <span>🗑️ Delete</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {assessments.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="text-center py-12 text-slate-500">
-                      No assessments registered. Click '➕ New Assessment' to configure.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
-        /* Create Assessment Form */
-        <form onSubmit={handleCreateAssessment} className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
-          <h2 className="text-lg font-bold text-white border-b border-slate-800 pb-3">Test Configuration & Targeting</h2>
+        <button
+          disabled={generatingAI}
+          onClick={handleGenerateAIAssessment}
+          className="w-full md:w-auto px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-all shadow-md shadow-purple-950/40 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+        >
+          <span>{generatingAI ? "⚙️ Gemini AI Generating Questions..." : "🚀 Construct Assessment with Gemini AI"}</span>
+        </button>
+      </div>
 
-          {/* Audience Targeting Selector */}
-          <div className="p-5 bg-slate-950 border border-slate-800 rounded-2xl space-y-3">
-            <label className="block text-slate-300 text-xs font-bold uppercase tracking-wider">🎯 Select Target Audience</label>
-            <div className="flex flex-wrap gap-6">
-              <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
-                <input
-                  type="radio"
-                  name="targetType"
-                  value="all"
-                  checked={targetType === "all"}
-                  onChange={() => setTargetType("all")}
-                  className="accent-emerald-500 w-4 h-4"
-                />
-                <span>🌐 All Campus Students</span>
-              </label>
+      {/* Manual Builder Modal / Section */}
+      {creating && (
+        <form onSubmit={handleCreateSubmit} className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-6">
+          <h3 className="text-lg font-bold text-white border-b border-slate-800 pb-3">⚙️ Configure Assessment Settings</h3>
 
-              <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
-                <input
-                  type="radio"
-                  name="targetType"
-                  value="selected"
-                  checked={targetType === "selected"}
-                  onChange={() => setTargetType("selected")}
-                  className="accent-purple-500 w-4 h-4"
-                />
-                <span>👤 Particular Selected Candidates</span>
-              </label>
-            </div>
-
-            {targetType === "selected" && (
-              <div className="mt-3 p-4 bg-slate-900 border border-slate-800 rounded-xl space-y-2 max-h-48 overflow-y-auto">
-                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1">Select Candidates to Assign:</span>
-                {students.map((s) => (
-                  <label key={s.id} className="flex items-center gap-3 text-xs text-slate-300 hover:text-white cursor-pointer py-1">
-                    <input
-                      type="checkbox"
-                      checked={targetStudentIds.includes(s.id)}
-                      onChange={() => handleToggleTargetStudent(s.id)}
-                      className="accent-purple-500 w-4 h-4"
-                    />
-                    <span>{s.full_name} ({s.enrollment_number || `ID ${s.id}`}) - {s.department || "Student"}</span>
-                  </label>
-                ))}
-                {students.length === 0 && (
-                  <p className="text-xs text-slate-500">No active student profiles found.</p>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="md:col-span-2">
-              <label className="block text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Test Title</label>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div className="space-y-1 lg:col-span-2">
+              <label className="font-bold text-slate-300">Assessment Title *</label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Data Structures Practice Run"
-                className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-emerald-500"
+                placeholder="e.g. Technical Coding & System Design Assessment"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500"
               />
             </div>
-            <div>
-              <label className="block text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Time Limit (Mins)</label>
+
+            <div className="space-y-1">
+              <label className="font-bold text-slate-300">Category Type</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
+              >
+                <option value="Technical">💻 Technical Test</option>
+                <option value="Aptitude">🧠 Aptitude & Reasoning</option>
+                <option value="Coding">⚡ Coding Arena</option>
+                <option value="MCQ">📝 General MCQ</option>
+                <option value="Practice Test">🎯 Practice Test</option>
+                <option value="Subject Wise">📚 Subject Wise</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-slate-300">Time Limit (Minutes)</label>
               <input
                 type="number"
-                required
+                min={5}
+                max={180}
                 value={timeLimit}
-                onChange={(e) => setTimeLimit(parseInt(e.target.value))}
-                className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-emerald-500"
+                onChange={(e) => setTimeLimit(parseInt(e.target.value) || 30)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500"
               />
             </div>
-            <div className="md:col-span-3">
-              <label className="block text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Description</label>
-              <textarea
+
+            <div className="space-y-1 lg:col-span-2">
+              <label className="font-bold text-slate-300">Description</label>
+              <input
+                type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Provide test context or placement eligibility rules..."
-                className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl p-4 text-xs focus:outline-none focus:border-emerald-500 h-20 resize-none"
+                placeholder="Brief assessment overview..."
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div className="space-y-1 lg:col-span-2">
+              <label className="font-bold text-slate-300">Pass Cutoff Percentage (%)</label>
+              <input
+                type="number"
+                min={10}
+                max={100}
+                value={cutoff}
+                onChange={(e) => setCutoff(parseFloat(e.target.value) || 60.0)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500"
               />
             </div>
           </div>
 
-          {/* Dynamic Question Builder */}
-          <div className="space-y-6 border-t border-slate-800 pt-6">
-            <div className="flex justify-between items-center">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Questions Panel ({questions.length} Items)</h3>
+          {/* Question List Builder */}
+          <div className="space-y-4 pt-4 border-t border-slate-800">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-bold text-slate-300">Question Bank ({questions.length} Questions)</h4>
               <button
                 type="button"
                 onClick={handleAddQuestion}
-                className="px-3.5 py-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-semibold rounded-xl"
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition-all cursor-pointer"
               >
-                ➕ Add Question Item
+                ➕ Add Question
               </button>
             </div>
 
-            <div className="space-y-4">
-              {questions.map((q, qIdx) => (
-                <div key={qIdx} className="p-5 bg-slate-950 border border-slate-800 rounded-2xl space-y-4 relative">
+            {questions.map((q, qIndex) => (
+              <div key={qIndex} className="bg-slate-950 border border-slate-800 p-5 rounded-2xl space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-emerald-400">Question #{qIndex + 1}</span>
                   <button
                     type="button"
-                    onClick={() => handleRemoveQuestion(qIdx)}
-                    className="absolute top-4 right-4 text-xs font-bold text-red-400 hover:underline"
+                    onClick={() => handleRemoveQuestion(qIndex)}
+                    className="text-xs text-red-400 hover:text-red-300 font-bold"
                   >
-                    Delete Question ✕
+                    🗑️ Remove
                   </button>
-
-                  <div className="max-w-2xl">
-                    <label className="block text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-2">Question {qIdx + 1}</label>
-                    <input
-                      type="text"
-                      required
-                      value={q.question_text}
-                      onChange={(e) => handleQuestionTextChange(qIdx, e.target.value)}
-                      placeholder="Input MCQ Question Text..."
-                      className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-xl px-4 py-2 text-xs focus:outline-none"
-                    />
-                  </div>
-
-                  {/* Options */}
-                  <div className="space-y-2 pl-4 border-l border-slate-800">
-                    <div className="flex justify-between items-center max-w-md">
-                      <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Option Choices</span>
-                      <button
-                        type="button"
-                        onClick={() => handleAddOption(qIdx)}
-                        className="text-[10px] font-bold text-emerald-400 hover:underline"
-                      >
-                        + Add Choice
-                      </button>
-                    </div>
-
-                    {q.options.map((opt, oIdx) => (
-                      <div key={oIdx} className="flex items-center gap-3 max-w-md">
-                        <input
-                          type="checkbox"
-                          checked={opt.is_correct}
-                          onChange={() => handleToggleOptionCorrect(qIdx, oIdx)}
-                          className="w-4 h-4 accent-emerald-500"
-                        />
-                        <input
-                          type="text"
-                          required
-                          value={opt.option_text}
-                          onChange={(e) => handleOptionTextChange(qIdx, oIdx, e.target.value)}
-                          placeholder={`Option ${oIdx + 1}`}
-                          className="flex-1 bg-slate-900 border border-slate-800 text-slate-100 rounded-xl px-3 py-1.5 text-xs focus:outline-none"
-                        />
-                      </div>
-                    ))}
-                  </div>
                 </div>
-              ))}
-            </div>
+
+                <input
+                  type="text"
+                  required
+                  value={q.question_text}
+                  onChange={(e) => handleQuestionTextChange(qIndex, e.target.value)}
+                  placeholder="Enter question text..."
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-emerald-500"
+                />
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                  {q.options.map((opt, oIndex) => (
+                    <div key={oIndex} className="flex items-center gap-2 bg-slate-900 p-2 rounded-xl border border-slate-800">
+                      <input
+                        type="radio"
+                        name={`correct_q_${qIndex}`}
+                        checked={opt.is_correct}
+                        onChange={() => handleOptionCorrectChange(qIndex, oIndex)}
+                        className="accent-emerald-500 cursor-pointer"
+                      />
+                      <input
+                        type="text"
+                        required
+                        value={opt.option_text}
+                        onChange={(e) => handleOptionTextChange(qIndex, oIndex, e.target.value)}
+                        placeholder={`Option ${oIndex + 1}...`}
+                        className="w-full bg-transparent text-white focus:outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
 
-          <button
-            type="submit"
-            className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-2xl text-xs tracking-wider uppercase transition-all shadow-lg shadow-emerald-950/40 cursor-pointer"
-          >
-            Save & Publish Assessment 🚀
-          </button>
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-800">
+            <button
+              type="button"
+              onClick={() => setCreating(false)}
+              className="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700 transition-all cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-lg shadow-emerald-950/40 transition-all cursor-pointer"
+            >
+              Publish Assessment 🚀
+            </button>
+          </div>
         </form>
+      )}
+
+      {/* Active Assessments List */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
+          <div className="h-48 bg-slate-900/40 border border-slate-800 rounded-3xl" />
+          <div className="h-48 bg-slate-900/40 border border-slate-800 rounded-3xl" />
+        </div>
+      ) : assessments.length === 0 ? (
+        <div className="bg-slate-900/40 border border-slate-800 rounded-3xl p-12 text-center space-y-4">
+          <span className="text-4xl">📝</span>
+          <h3 className="text-lg font-bold text-white">No Assessments Created</h3>
+          <p className="text-xs text-slate-400">Use the Gemini AI Generator or manual builder to create tests.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {assessments.map((a: any) => (
+            <div key={a.id} className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 space-y-4 hover:border-slate-700 transition-all flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                    {a.category || "Technical"}
+                  </span>
+                  <span className="text-xs text-slate-500 font-mono">⏱️ {a.time_limit} mins</span>
+                </div>
+                <div>
+                  <h3 className="text-md font-bold text-white">{a.title}</h3>
+                  <p className="text-xs text-slate-400 line-clamp-2 mt-1">{a.description || "No description provided."}</p>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+                <button
+                  onClick={() => openAnalytics(a.id)}
+                  className="px-3 py-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-bold transition-all cursor-pointer flex items-center gap-1"
+                >
+                  <span>📊 Analytics</span>
+                </button>
+                <button
+                  onClick={() => handleDeleteAssessment(a.id, a.title)}
+                  className="px-3 py-2 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-500/30 text-xs font-bold transition-all cursor-pointer"
+                >
+                  🗑️ Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Analytics View Modal */}
+      {analyticsData && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-6 md:p-8 space-y-6 shadow-2xl overflow-y-auto max-h-[90vh]">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div>
+                <h3 className="text-lg font-bold text-white">📊 Assessment Analytics</h3>
+                <p className="text-xs text-slate-400">{analyticsData.title}</p>
+              </div>
+              <button onClick={() => setAnalyticsData(null)} className="text-slate-400 hover:text-white font-bold">✕</button>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
+              <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
+                <span className="text-xs text-slate-500 block">Total Attempts</span>
+                <span className="text-xl font-extrabold text-white">{analyticsData.total_attempts}</span>
+              </div>
+              <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
+                <span className="text-xs text-slate-500 block">Highest Score</span>
+                <span className="text-xl font-extrabold text-emerald-400">{analyticsData.highest_score}</span>
+              </div>
+              <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
+                <span className="text-xs text-slate-500 block">Average Score</span>
+                <span className="text-xl font-extrabold text-purple-400">{analyticsData.average_score}</span>
+              </div>
+              <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
+                <span className="text-xs text-slate-500 block">Pass Rate</span>
+                <span className="text-xl font-extrabold text-blue-400">{analyticsData.pass_percentage || 0}%</span>
+              </div>
+            </div>
+
+            {/* Top Students Roster */}
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Top Performing Students</h4>
+              {analyticsData.top_students && analyticsData.top_students.length > 0 ? (
+                <div className="space-y-2 bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                  {analyticsData.top_students.map((st: any, idx: number) => (
+                    <div key={idx} className="flex items-center justify-between text-xs py-1 border-b border-slate-900 last:border-none">
+                      <span className="font-bold text-white">#{idx + 1} {st.student_name} ({st.enrollment_number})</span>
+                      <span className="font-mono text-emerald-400 font-bold">{st.marks_obtained}/{st.max_marks} ({st.percentage.toFixed(1)}%)</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">No attempts recorded yet.</p>
+              )}
+            </div>
+
+            <div className="pt-4 border-t border-slate-800 flex justify-end">
+              <button
+                onClick={() => setAnalyticsData(null)}
+                className="px-5 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-700 transition-all cursor-pointer"
+              >
+                Close Analytics
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

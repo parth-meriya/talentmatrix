@@ -15,16 +15,25 @@ class PlacementDrive(Base):
     role_title = Column(String, nullable=False)
     package_lpa = Column(Float, default=0.0)
     location = Column(String, nullable=True)
+    employment_type = Column(String, default="Full-Time")  # Full-Time, Internship, FTE + Internship
     
     # Eligibility criteria
     min_cgpa = Column(Float, default=0.0)
     min_verification_score = Column(Float, default=0.0)
-    eligible_departments = Column(JSON, nullable=True)  # List of department names or IDs
+    min_assessment_score = Column(Float, default=0.0)
+    passing_year = Column(Integer, nullable=True)
+    eligible_departments = Column(JSON, nullable=True)  # List of department names
+    skills_required = Column(JSON, nullable=True)  # List of required skills
     
     deadline = Column(DateTime, nullable=True)
+    interview_dates = Column(String, nullable=True)
+    offer_details = Column(Text, nullable=True)
     jd_url = Column(String, nullable=True)
     jd_file_name = Column(String, nullable=True)
+    
     status = Column(String, default="active", index=True)  # active, closed, archived
+    is_draft = Column(Boolean, default=False)
+    is_archived = Column(Boolean, default=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     # Relationships
@@ -40,10 +49,13 @@ class PlacementApplication(Base):
     student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
     resume_id = Column(Integer, ForeignKey("resumes.id", ondelete="SET NULL"), nullable=True, index=True)
     
-    # Workflow Statuses: applied, shortlisted, interview_scheduled, selected, rejected, offer_accepted
+    # Workflow Statuses: applied, under_review, shortlisted, interview_scheduled, interview_completed, selected, rejected, offer_released, offer_accepted, offer_declined
     status = Column(String, default="applied", index=True)
     interview_date = Column(DateTime, nullable=True)
     offer_letter_url = Column(String, nullable=True)
+    joining_date = Column(DateTime, nullable=True)
+    salary_offered = Column(Float, default=0.0)
+    offer_accepted_at = Column(DateTime, nullable=True)
     notes = Column(Text, nullable=True)
     applied_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
@@ -52,6 +64,30 @@ class PlacementApplication(Base):
     drive = relationship("PlacementDrive", back_populates="applications")
     student = relationship("Student")
     resume = relationship("Resume")
+    interviews = relationship("Interview", back_populates="application", cascade="all, delete-orphan")
+
+
+class Interview(Base):
+    __tablename__ = "interviews"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    application_id = Column(Integer, ForeignKey("placement_applications.id", ondelete="CASCADE"), nullable=False, index=True)
+    drive_id = Column(Integer, ForeignKey("placement_drives.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    
+    interview_type = Column(String, default="Technical")  # Online, Offline, Technical, HR, Group Discussion
+    meeting_link = Column(String, nullable=True)
+    venue = Column(String, nullable=True)
+    scheduled_at = Column(DateTime, nullable=False)
+    instructions = Column(Text, nullable=True)
+    status = Column(String, default="scheduled")  # scheduled, completed, cancelled
+    feedback_comments = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    # Relationships
+    application = relationship("PlacementApplication", back_populates="interviews")
+    drive = relationship("PlacementDrive")
+    student = relationship("Student")
 
 
 class ResumeReview(Base):
@@ -111,4 +147,3 @@ class VerificationHistory(Base):
     recorded_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     student = relationship("Student")
-

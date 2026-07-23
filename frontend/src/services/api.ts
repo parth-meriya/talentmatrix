@@ -487,5 +487,56 @@ export const api = {
   recalculateVerificationScore: async () => {
     const res = await axiosInstance.post("verification/recalculate");
     return res.data;
+  },
+
+  // Sprint 2 Assessment & Placement Extensions
+  createAssessment: async (data: any) => {
+    const res = await axiosInstance.post("assessments/create", data);
+    return res.data;
+  },
+
+  submitAssessmentAnswers: async (assessmentId: number, data: any) => {
+    const res = await axiosInstance.post(`assessments/submit/${assessmentId}`, data);
+    return res.data;
+  },
+
+  getStudentAssessmentResults: async () => {
+    const res = await axiosInstance.get("assessments/results/student");
+    return res.data;
+  },
+
+  getAssessmentAnalytics: async (assessmentId: number) => {
+    const res = await axiosInstance.get(`assessments/analytics/institute/${assessmentId}`);
+    return res.data;
+  },
+
+  scheduleInterview: async (data: any) => {
+    const res = await axiosInstance.post("workflows/interviews/schedule", data);
+    return res.data;
+  },
+
+  uploadOfferLetter: async (appId: number, file: File, salaryOffered?: number, joiningDate?: string) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    let url = `workflows/placement-applications/${appId}/upload-offer`;
+    const params = new URLSearchParams();
+    if (salaryOffered) params.append("salary_offered", salaryOffered.toString());
+    if (joiningDate) params.append("joining_date", joiningDate);
+    if (params.toString()) url += `?${params.toString()}`;
+
+    const res = await axiosInstance.post(url, formData, {
+      headers: { "Content-Type": "multipart/form-data" }
+    });
+    return res.data;
+  },
+
+  acceptOffer: async (appId: number) => {
+    const res = await axiosInstance.put(`workflows/placement-applications/${appId}/accept-offer`);
+    return res.data;
+  },
+
+  declineOffer: async (appId: number) => {
+    const res = await axiosInstance.put(`workflows/placement-applications/${appId}/decline-offer`);
+    return res.data;
   }
 };
