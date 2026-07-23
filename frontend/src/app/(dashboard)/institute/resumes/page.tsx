@@ -1,12 +1,17 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { api, getFileUrl } from "@/services/api";
+import { api, getFileUrl, downloadFile } from "@/services/api";
 
 export default function PendingResumesPage() {
   const [resumes, setResumes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  // Filters & Search State
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedDept, setSelectedDept] = useState("all");
+  const [selectedStatusTab, setSelectedStatusTab] = useState<"pending" | "approved" | "needs_revision" | "all">("pending");
 
   // Modal Review State
   const [activeModalResume, setActiveModalResume] = useState<any | null>(null);
@@ -25,16 +30,22 @@ export default function PendingResumesPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetchPendingResumes();
+    fetchAllResumes();
   }, []);
 
-  const fetchPendingResumes = async () => {
+  const fetchAllResumes = async () => {
     try {
       setLoading(true);
-      const res = await api.getPendingResumes();
+      const res = await api.getAllInstituteResumes();
       setResumes(res || []);
     } catch (err: any) {
-      setMessage({ type: "error", text: err.message || "Failed to load pending resumes." });
+      console.warn("Fallback to pending resumes API:", err);
+      try {
+        const fallbackRes = await api.getPendingResumes();
+        setResumes(fallbackRes || []);
+      } catch (e: any) {
+        setMessage({ type: "error", text: e.message || "Failed to load student resumes." });
+      }
     } finally {
       setLoading(false);
     }
@@ -71,13 +82,43 @@ export default function PendingResumesPage() {
       });
       setMessage({ type: "success", text: `Resume Version #${activeModalResume.version_number} processed (${statusDecision.replace("_", " ")})!` });
       setActiveModalResume(null);
-      await fetchPendingResumes();
+      await fetchAllResumes();
     } catch (err: any) {
       setMessage({ type: "error", text: err.message || "Failed to submit review." });
     } finally {
       setSubmitting(false);
     }
   };
+
+  // Derive counts
+  const pendingCount = resumes.filter((r) => r.status === "pending").length;
+  const approvedCount = resumes.filter((r) => r.status === "approved" || r.is_active).length;
+  const revisionCount = resumes.filter((r) => r.status === "needs_revision" || r.status === "rejected").length;
+
+  // Filtered List
+  const filteredResumes = resumes.filter((r) => {
+    // Status Filter
+    if (selectedStatusTab === "pending" && r.status !== "pending") return false;
+    if (selectedStatusTab === "approved" && r.status !== "approved" && !r.is_active) return false;
+    if (selectedStatusTab === "needs_revision" && r.status !== "needs_revision" && r.status !== "rejected") return false;
+
+    // Department Filter
+    if (selectedDept !== "all") {
+      const dept = (r.department || "").toLowerCase();
+      if (!dept.includes(selectedDept.toLowerCase())) return false;
+    }
+
+    // Search Query
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const name = (r.student_name || "").toLowerCase();
+      const enroll = (r.enrollment_number || "").toLowerCase();
+      const filename = (r.file_name || "").toLowerCase();
+      return name.includes(q) || enroll.includes(q) || filename.includes(q);
+    }
+
+    return true;
+  });
 
   return (
     <div className="space-y-8 pb-12">
@@ -87,57 +128,211 @@ export default function PendingResumesPage() {
           message.type === "success" ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-300" : "bg-red-950/40 border-red-500/40 text-red-300"
         }`}>
           <p className="font-medium">{message.text}</p>
-          <button onClick={() => setMessage(null)} className="text-xs">✕</button>
+          <button onClick={() => setMessage(null)} className="text-xs font-bold">✕</button>
         </div>
       )}
 
       {/* Header */}
-      <div className="bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl">
-        <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">📄 Pending Resume Verification Reviews</h1>
-        <p className="text-xs text-slate-400 mt-1">Review student candidate resume uploads, evaluate key checklist metrics, and approve official active resumes.</p>
+      <div className="bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">📄 Institute Resume Hub & Section Manager</h1>
+          <p className="text-xs text-slate-400 mt-1">Review student candidate resumes organized by department sections, inspect ATS metrics, and download documents cleanly.</p>
+        </div>
+        <button
+          onClick={fetchAllResumes}
+          className="px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-all border border-slate-700 flex items-center gap-2 self-start md:self-auto cursor-pointer"
+        >
+          <span>🔄 Refresh List</span>
+        </button>
       </div>
 
-      {/* Resumes List */}
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-pulse">
-          <div className="h-48 bg-slate-900/40 border border-slate-800 rounded-3xl" />
-          <div className="h-48 bg-slate-900/40 border border-slate-800 rounded-3xl" />
+      {/* Status Tabs Navigation */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+        <button
+          onClick={() => setSelectedStatusTab("pending")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            selectedStatusTab === "pending"
+              ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-lg shadow-amber-950/40"
+              : "bg-slate-900/60 text-slate-400 hover:text-white border border-slate-800"
+          }`}
+        >
+          <span>⏳ Pending Review</span>
+          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-extrabold">{pendingCount}</span>
+        </button>
+
+        <button
+          onClick={() => setSelectedStatusTab("approved")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            selectedStatusTab === "approved"
+              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-lg shadow-emerald-950/40"
+              : "bg-slate-900/60 text-slate-400 hover:text-white border border-slate-800"
+          }`}
+        >
+          <span>✅ Approved & Active</span>
+          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">{approvedCount}</span>
+        </button>
+
+        <button
+          onClick={() => setSelectedStatusTab("needs_revision")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            selectedStatusTab === "needs_revision"
+              ? "bg-red-500/20 text-red-300 border border-red-500/40 shadow-lg shadow-red-950/40"
+              : "bg-slate-900/60 text-slate-400 hover:text-white border border-slate-800"
+          }`}
+        >
+          <span>⚠️ Revision Requested</span>
+          <span className="px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 text-[10px] font-extrabold">{revisionCount}</span>
+        </button>
+
+        <button
+          onClick={() => setSelectedStatusTab("all")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            selectedStatusTab === "all"
+              ? "bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-lg shadow-purple-950/40"
+              : "bg-slate-900/60 text-slate-400 hover:text-white border border-slate-800"
+          }`}
+        >
+          <span>📑 All Student Resumes</span>
+          <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-extrabold">{resumes.length}</span>
+        </button>
+      </div>
+
+      {/* Search & Department Section Filters */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-900/40 p-4 rounded-2xl border border-slate-800">
+        <div className="md:col-span-2 relative">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="🔍 Search candidate name, enrollment number, or filename..."
+            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+          />
+          {searchQuery && (
+            <button onClick={() => setSearchQuery("")} className="absolute right-3 top-2.5 text-xs text-slate-500 hover:text-white">✕</button>
+          )}
         </div>
-      ) : resumes.length === 0 ? (
+
+        <div>
+          <select
+            value={selectedDept}
+            onChange={(e) => setSelectedDept(e.target.value)}
+            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
+          >
+            <option value="all">🏢 All Departments / Sections</option>
+            <option value="computer science">💻 Computer Science (CSE)</option>
+            <option value="information technology">🌐 Information Technology (IT)</option>
+            <option value="electronics">⚡ Electronics & Comm (ECE)</option>
+            <option value="mechanical">⚙️ Mechanical Engineering</option>
+            <option value="civil">🏗️ Civil Engineering</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Resumes Roster */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
+          <div className="h-56 bg-slate-900/40 border border-slate-800 rounded-3xl" />
+          <div className="h-56 bg-slate-900/40 border border-slate-800 rounded-3xl" />
+          <div className="h-56 bg-slate-900/40 border border-slate-800 rounded-3xl" />
+        </div>
+      ) : filteredResumes.length === 0 ? (
         <div className="bg-slate-900/40 border border-slate-800 rounded-3xl p-12 text-center space-y-4">
           <span className="text-4xl">📄</span>
-          <h3 className="text-lg font-bold text-white">No Pending Resume Reviews</h3>
-          <p className="text-xs text-slate-400">All student candidate resume uploads have been reviewed and processed.</p>
+          <h3 className="text-lg font-bold text-white">No Student Resumes Found</h3>
+          <p className="text-xs text-slate-400">
+            {searchQuery || selectedDept !== "all"
+              ? "No student candidate resumes matched your search or department filter."
+              : "No student resumes found in this section."}
+          </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {resumes.map((r: any) => (
-            <div key={r.id} className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 space-y-4 hover:border-slate-700 transition-all flex flex-col justify-between">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredResumes.map((r: any) => (
+            <div
+              key={r.id}
+              className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 space-y-4 hover:border-slate-700 transition-all flex flex-col justify-between group"
+            >
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                {/* Badges Bar */}
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">
                     Version #{r.version_number}
                   </span>
-                  <span className="text-[11px] text-slate-500">{r.uploaded_at}</span>
+                  <span
+                    className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${
+                      r.status === "approved" || r.is_active
+                        ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                        : r.status === "pending"
+                        ? "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                        : "bg-red-500/10 text-red-300 border-red-500/30"
+                    }`}
+                  >
+                    {r.status === "approved" || r.is_active ? "Approved ✅" : r.status === "pending" ? "Pending Review ⏳" : "Revision Needed ⚠️"}
+                  </span>
                 </div>
-                <div>
-                  <h3 className="text-md font-bold text-white">{r.student_name}</h3>
-                  <p className="text-xs text-slate-400 font-mono">{r.enrollment_number}</p>
+
+                {/* Candidate Info */}
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-white font-extrabold text-sm shadow-md shrink-0">
+                    {(r.student_name || "S").charAt(0)}
+                  </div>
+                  <div className="overflow-hidden">
+                    <h3 className="text-sm font-bold text-white group-hover:text-emerald-400 transition-colors truncate">{r.student_name}</h3>
+                    <p className="text-[11px] text-slate-400 font-mono">{r.enrollment_number || "EN-CANDIDATE"}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300 font-medium">
+                        🏢 {r.department || "Computer Science"}
+                      </span>
+                      {r.cgpa && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-emerald-400 font-bold">
+                          CGPA {r.cgpa}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800/80 flex items-center justify-between">
-                  <span className="text-xs text-emerald-400 font-medium truncate max-w-[200px]">📎 {r.file_name}</span>
-                  <a href={getFileUrl(r.file_url)} target="_blank" rel="noreferrer" className="text-xs font-bold text-slate-300 hover:text-white hover:underline">
-                    View Resume ↗
-                  </a>
+
+                {/* File Details & Download Box */}
+                <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400 font-medium truncate max-w-[170px]">📎 {r.file_name}</span>
+                    <span className="text-[10px] text-slate-500">{r.uploaded_at}</span>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                    {/* Primary Instant Download Button */}
+                    <button
+                      type="button"
+                      onClick={() => downloadFile(r.file_url, r.file_name || `${r.student_name}_Resume.pdf`)}
+                      className="w-full py-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <span>📥 Download Resume</span>
+                    </button>
+
+                    {/* View Preview Button */}
+                    <a
+                      href={getFileUrl(r.file_url)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition-all shrink-0"
+                    >
+                      👁️ View
+                    </a>
+                  </div>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-800 flex items-center justify-end">
+              {/* Inspect & Review Action Footer */}
+              <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between">
+                <span className="text-[11px] text-slate-400 font-medium">
+                  ATS Score: <strong className="text-emerald-400">{r.parsed_score || 85}/100</strong>
+                </span>
+
                 <button
                   onClick={() => openReviewModal(r)}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold transition-all cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold transition-all shadow-md shadow-emerald-950/40 cursor-pointer"
                 >
-                  Inspect & Submit Review 🔍
+                  Inspect & Review 🔍
                 </button>
               </div>
             </div>
@@ -157,6 +352,18 @@ export default function PendingResumesPage() {
               <button onClick={() => setActiveModalResume(null)} className="text-slate-400 hover:text-white font-bold">✕</button>
             </div>
 
+            {/* Quick Download Header */}
+            <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+              <span className="text-xs text-slate-300 font-medium truncate max-w-[240px]">📎 {activeModalResume.file_name}</span>
+              <button
+                type="button"
+                onClick={() => downloadFile(activeModalResume.file_url, activeModalResume.file_name || `${activeModalResume.student_name}_Resume.pdf`)}
+                className="px-3 py-1.5 rounded-xl bg-purple-500/20 text-purple-300 border border-purple-500/40 text-xs font-bold hover:bg-purple-500/30 transition-all cursor-pointer flex items-center gap-1"
+              >
+                <span>📥 Download File</span>
+              </button>
+            </div>
+
             {/* Rating Selector */}
             <div className="space-y-2">
               <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider">Quality Rating (1 to 5 Stars)</label>
@@ -166,7 +373,7 @@ export default function PendingResumesPage() {
                     key={star}
                     type="button"
                     onClick={() => setRating(star)}
-                    className={`text-xl transition-all ${star <= rating ? "text-amber-400 scale-110" : "text-slate-700"}`}
+                    className={`text-xl transition-all cursor-pointer ${star <= rating ? "text-amber-400 scale-110" : "text-slate-700"}`}
                   >
                     ★
                   </button>
@@ -210,21 +417,21 @@ export default function PendingResumesPage() {
               <button
                 disabled={submitting}
                 onClick={() => handleDecision("rejected")}
-                className="px-4 py-2.5 rounded-xl bg-red-950/40 hover:bg-red-900/60 border border-red-500/40 text-red-300 text-xs font-bold transition-all"
+                className="px-4 py-2.5 rounded-xl bg-red-950/40 hover:bg-red-900/60 border border-red-500/40 text-red-300 text-xs font-bold transition-all cursor-pointer"
               >
                 Reject ❌
               </button>
               <button
                 disabled={submitting}
                 onClick={() => handleDecision("needs_revision")}
-                className="px-4 py-2.5 rounded-xl bg-amber-950/40 hover:bg-amber-900/60 border border-amber-500/40 text-amber-300 text-xs font-bold transition-all"
+                className="px-4 py-2.5 rounded-xl bg-amber-950/40 hover:bg-amber-900/60 border border-amber-500/40 text-amber-300 text-xs font-bold transition-all cursor-pointer"
               >
                 Request Revision ⚠️
               </button>
               <button
                 disabled={submitting}
                 onClick={() => handleDecision("approved")}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold transition-all shadow-lg shadow-emerald-950/40"
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold transition-all shadow-lg shadow-emerald-950/40 cursor-pointer"
               >
                 {submitting ? "Processing..." : "Approve Official ✅"}
               </button>

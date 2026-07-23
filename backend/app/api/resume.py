@@ -267,7 +267,7 @@ def get_pending_resumes(
     db: Session = Depends(get_db)
 ):
     """
-    Lists resumes pending institute admin review.
+    Lists resumes pending institute admin review with student section/department metadata.
     """
     query = db.query(Resume).filter(Resume.status == "pending")
     if current_user.role == "institute_admin":
@@ -284,9 +284,49 @@ def get_pending_resumes(
             "student_id": r.student_id,
             "student_name": s.full_name if s else "Candidate",
             "enrollment_number": s.enrollment_number if s else "",
+            "department": getattr(s, "department", "Computer Science"),
+            "cgpa": getattr(s, "current_cgpa", 8.0),
             "file_name": r.file_name,
             "file_url": r.file_url,
             "version_number": r.version_number,
+            "status": r.status,
+            "is_active": r.is_active,
+            "parsed_score": r.parsed_data.get("overall_score", 75.0) if r.parsed_data else 75.0,
+            "uploaded_at": r.created_at.strftime("%Y-%m-%d %H:%M")
+        })
+    return result
+
+
+@router.get("/resumes/all", response_model=List[Dict[str, Any]])
+def get_all_institute_resumes(
+    current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Lists all student resumes for the institute organized by section, department, and status.
+    """
+    query = db.query(Resume).join(Student)
+    if current_user.role == "institute_admin":
+        admin_profile = db.query(InstituteAdmin).filter(InstituteAdmin.user_id == current_user.id).first()
+        if admin_profile:
+            query = query.filter(Student.institute_id == admin_profile.institute_id)
+
+    resumes = query.order_by(Resume.id.desc()).all()
+    result = []
+    for r in resumes:
+        s = db.query(Student).filter(Student.id == r.student_id).first()
+        result.append({
+            "id": r.id,
+            "student_id": r.student_id,
+            "student_name": s.full_name if s else "Candidate",
+            "enrollment_number": s.enrollment_number if s else "",
+            "department": getattr(s, "department", "Computer Science"),
+            "cgpa": getattr(s, "current_cgpa", 8.0),
+            "file_name": r.file_name,
+            "file_url": r.file_url,
+            "version_number": r.version_number,
+            "status": r.status,
+            "is_active": r.is_active,
             "parsed_score": r.parsed_data.get("overall_score", 75.0) if r.parsed_data else 75.0,
             "uploaded_at": r.created_at.strftime("%Y-%m-%d %H:%M")
         })

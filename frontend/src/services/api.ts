@@ -215,6 +215,11 @@ export const api = {
     return res.data;
   },
 
+  getAllInstituteResumes: async () => {
+    const res = await axiosInstance.get("resumes/all");
+    return res.data;
+  },
+
   // Institute Management
   importStudentsCSV: async (formData: FormData) => {
     const res = await axiosInstance.post("institutes/students/import", formData);
