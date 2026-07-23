@@ -367,6 +367,16 @@ export const api = {
     return res.data;
   },
 
+  updatePlacementDrive: async (driveId: number, data: any) => {
+    const res = await axiosInstance.put(`workflows/placement-drives/${driveId}`, data);
+    return res.data;
+  },
+
+  deletePlacementDrive: async (driveId: number) => {
+    const res = await axiosInstance.delete(`workflows/placement-drives/${driveId}`);
+    return res.data;
+  },
+
   uploadDriveJD: async (file: File) => {
     const formData = new FormData();
     formData.append("file", file);

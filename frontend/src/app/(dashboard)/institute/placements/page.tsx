@@ -7,6 +7,7 @@ export default function InstitutePlacementsPage() {
   const [drives, setDrives] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingDriveId, setEditingDriveId] = useState<number | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Drive form state
@@ -48,6 +49,55 @@ export default function InstitutePlacementsPage() {
     }
   };
 
+  const handleOpenCreateModal = () => {
+    setEditingDriveId(null);
+    setFormData({
+      company_name: "",
+      title: "",
+      role_title: "",
+      package_lpa: 12.5,
+      location: "Hybrid / Remote",
+      min_cgpa: 7.5,
+      min_verification_score: 70.0,
+      description: "",
+      deadline: "",
+      jd_url: "",
+      jd_file_name: ""
+    });
+    setModalOpen(true);
+  };
+
+  const handleOpenEditModal = (drive: any) => {
+    setEditingDriveId(drive.id);
+    setFormData({
+      company_name: drive.company_name || "",
+      title: drive.title || "",
+      role_title: drive.role_title || "",
+      package_lpa: drive.package_lpa || 0,
+      location: drive.location || "Hybrid / Remote",
+      min_cgpa: drive.min_cgpa || 0,
+      min_verification_score: drive.min_verification_score || 0,
+      description: drive.description || "",
+      deadline: drive.deadline && drive.deadline !== "Open" ? drive.deadline : "",
+      jd_url: drive.jd_url || "",
+      jd_file_name: drive.jd_file_name || ""
+    });
+    setModalOpen(true);
+  };
+
+  const handleDeleteDrive = async (drive: any) => {
+    if (!window.confirm(`Are you sure you want to delete the placement drive for ${drive.company_name}? This action cannot be undone.`)) {
+      return;
+    }
+    try {
+      await api.deletePlacementDrive(drive.id);
+      setMessage({ type: "success", text: `Placement drive for ${drive.company_name} deleted successfully.` });
+      await fetchDrives();
+    } catch (err: any) {
+      setMessage({ type: "error", text: err.message || "Failed to delete placement drive." });
+    }
+  };
+
   const handleJDUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -70,30 +120,22 @@ export default function InstitutePlacementsPage() {
     }
   };
 
-  const handleCreateDrive = async (e: React.FormEvent) => {
+  const handleSubmitDriveForm = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setMessage(null);
     try {
-      await api.createPlacementDrive(formData);
-      setMessage({ type: "success", text: `Placement Drive for ${formData.company_name} published successfully!` });
+      if (editingDriveId) {
+        await api.updatePlacementDrive(editingDriveId, formData);
+        setMessage({ type: "success", text: `Placement Drive for ${formData.company_name} updated successfully!` });
+      } else {
+        await api.createPlacementDrive(formData);
+        setMessage({ type: "success", text: `Placement Drive for ${formData.company_name} published successfully!` });
+      }
       setModalOpen(false);
-      setFormData({
-        company_name: "",
-        title: "",
-        role_title: "",
-        package_lpa: 12.5,
-        location: "Hybrid / Remote",
-        min_cgpa: 7.5,
-        min_verification_score: 70.0,
-        description: "",
-        deadline: "",
-        jd_url: "",
-        jd_file_name: ""
-      });
       await fetchDrives();
     } catch (err: any) {
-      setMessage({ type: "error", text: err.message || "Failed to create placement drive." });
+      setMessage({ type: "error", text: err.message || "Operation failed." });
     } finally {
       setSubmitting(false);
     }
@@ -142,10 +184,10 @@ export default function InstitutePlacementsPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">💼 Placement Center & Recruitment Manager</h1>
-          <p className="text-xs text-slate-400 mt-1">Publish campus recruitment drives with PDF Job Descriptions (JD), set eligibility filters, inspect applicant scores, and advance candidates.</p>
+          <p className="text-xs text-slate-400 mt-1">Publish & edit campus recruitment drives, set application deadlines, attach PDF JDs, inspect applicant scores, and advance candidates.</p>
         </div>
         <button
-          onClick={() => setModalOpen(true)}
+          onClick={handleOpenCreateModal}
           className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-lg shadow-emerald-950/40 transition-all cursor-pointer flex items-center gap-2"
         >
           <span>➕ Publish Drive</span>
@@ -167,18 +209,45 @@ export default function InstitutePlacementsPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {drives.map((d: any) => (
-            <div key={d.id} className="bg-slate-900/60 border border-slate-800 hover:border-emerald-500/40 rounded-3xl p-6 space-y-4 transition-all flex flex-col justify-between shadow-xl">
+            <div key={d.id} className="bg-slate-900/60 border border-slate-800 hover:border-slate-700 rounded-3xl p-6 space-y-4 transition-all flex flex-col justify-between shadow-xl relative group">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                     {d.package_lpa} LPA
                   </span>
-                  <span className="text-[11px] text-slate-500 font-mono">Deadline: {d.deadline || "Open"}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-slate-400 font-semibold bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
+                      📅 {d.deadline && d.deadline !== "Open" ? d.deadline : "Open Deadline"}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-lg font-bold text-white">{d.company_name}</h3>
-                  <p className="text-xs font-medium text-emerald-400 mt-0.5">{d.role_title}</p>
+
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="text-lg font-bold text-white">{d.company_name}</h3>
+                    <p className="text-xs font-medium text-emerald-400 mt-0.5">{d.role_title}</p>
+                  </div>
+
+                  {/* Edit & Delete Action Buttons */}
+                  <div className="flex items-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+                    <button
+                      onClick={() => handleOpenEditModal(d)}
+                      title="Edit Placement Drive"
+                      className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-300 hover:text-emerald-400 transition-all text-xs font-bold cursor-pointer"
+                    >
+                      ✏️ Edit
+                    </button>
+                    <span className="text-slate-800">|</span>
+                    <button
+                      onClick={() => handleDeleteDrive(d)}
+                      title="Delete Placement Drive"
+                      className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-300 hover:text-red-400 transition-all text-xs font-bold cursor-pointer"
+                    >
+                      🗑️
+                    </button>
+                  </div>
                 </div>
+
                 <p className="text-xs text-slate-400 line-clamp-2">{d.title}</p>
 
                 {d.jd_url && (
@@ -312,16 +381,18 @@ export default function InstitutePlacementsPage() {
         </div>
       )}
 
-      {/* Publish Drive Modal */}
+      {/* Publish / Edit Drive Modal */}
       {modalOpen && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-6 md:p-8 space-y-6 shadow-2xl overflow-y-auto max-h-[90vh]">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-              <h3 className="text-lg font-bold text-white">💼 Create Placement Recruitment Drive</h3>
+              <h3 className="text-lg font-bold text-white">
+                {editingDriveId ? "✏️ Edit Placement Recruitment Drive" : "💼 Create Placement Recruitment Drive"}
+              </h3>
               <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-white">✕</button>
             </div>
 
-            <form onSubmit={handleCreateDrive} className="space-y-4">
+            <form onSubmit={handleSubmitDriveForm} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Company Name</label>
@@ -368,16 +439,29 @@ export default function InstitutePlacementsPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Drive Title</label>
-                <input
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  placeholder="e.g. 2026 Campus Placement Drive"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
-                  required
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Drive Title / Heading</label>
+                  <input
+                    type="text"
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    placeholder="e.g. 2026 Campus Placement Drive"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                    required
+                  />
+                </div>
+
+                {/* Application Deadline Date Input */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">📅 Application Deadline</label>
+                  <input
+                    type="date"
+                    value={formData.deadline}
+                    onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
               </div>
 
               {/* PDF JD Upload Field */}
@@ -426,7 +510,7 @@ export default function InstitutePlacementsPage() {
                   disabled={submitting || uploadingJD}
                   className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-bold transition-all cursor-pointer"
                 >
-                  {submitting ? "Publishing..." : "Publish Drive"}
+                  {submitting ? (editingDriveId ? "Saving..." : "Publishing...") : (editingDriveId ? "Save Changes" : "Publish Drive")}
                 </button>
               </div>
             </form>

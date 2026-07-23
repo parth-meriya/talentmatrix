@@ -42,6 +42,22 @@ class PlacementDriveCreateRequest(BaseModel):
     jd_url: Optional[str] = None
     jd_file_name: Optional[str] = None
 
+class PlacementDriveUpdateRequest(BaseModel):
+    company_name: Optional[str] = None
+    company_logo_url: Optional[str] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    role_title: Optional[str] = None
+    package_lpa: Optional[float] = None
+    location: Optional[str] = None
+    min_cgpa: Optional[float] = None
+    min_verification_score: Optional[float] = None
+    eligible_departments: Optional[List[str]] = None
+    deadline: Optional[str] = None
+    jd_url: Optional[str] = None
+    jd_file_name: Optional[str] = None
+    status: Optional[str] = None
+
 class ApplicationStatusUpdateRequest(BaseModel):
     status: str  # applied, shortlisted, interview_scheduled, selected, rejected, offer_accepted
     interview_date: Optional[str] = None
@@ -413,6 +429,73 @@ def get_placement_drives(
         })
 
     return result
+
+
+@router.put("/placement-drives/{drive_id}", response_model=Dict[str, Any])
+def update_placement_drive(
+    drive_id: int,
+    req: PlacementDriveUpdateRequest,
+    current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Institute Admin updates an existing placement drive.
+    """
+    drive = db.query(PlacementDrive).filter(PlacementDrive.id == drive_id).first()
+    if not drive:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Placement drive not found.")
+
+    if req.company_name is not None:
+        drive.company_name = req.company_name
+    if req.title is not None:
+        drive.title = req.title
+    if req.role_title is not None:
+        drive.role_title = req.role_title
+    if req.package_lpa is not None:
+        drive.package_lpa = req.package_lpa
+    if req.location is not None:
+        drive.location = req.location
+    if req.min_cgpa is not None:
+        drive.min_cgpa = req.min_cgpa
+    if req.min_verification_score is not None:
+        drive.min_verification_score = req.min_verification_score
+    if req.jd_url is not None:
+        drive.jd_url = req.jd_url
+    if req.jd_file_name is not None:
+        drive.jd_file_name = req.jd_file_name
+    if req.status is not None:
+        drive.status = req.status
+
+    if req.deadline is not None:
+        if req.deadline:
+            try:
+                drive.deadline = datetime.fromisoformat(req.deadline.replace("Z", "+00:00"))
+            except Exception:
+                pass
+        else:
+            drive.deadline = None
+
+    db.commit()
+    db.refresh(drive)
+    return {"message": "Placement drive updated successfully.", "drive_id": drive.id}
+
+
+@router.delete("/placement-drives/{drive_id}", response_model=Dict[str, Any])
+def delete_placement_drive(
+    drive_id: int,
+    current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Institute Admin deletes a placement drive.
+    """
+    drive = db.query(PlacementDrive).filter(PlacementDrive.id == drive_id).first()
+    if not drive:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Placement drive not found.")
+
+    db.delete(drive)
+    db.commit()
+    return {"message": "Placement drive deleted successfully."}
 
 
 class ApplyDriveRequest(BaseModel):
