@@ -69,6 +69,10 @@ export default function InstitutePlacementsPage() {
 
   const handleOpenEditModal = (drive: any) => {
     setEditingDriveId(drive.id);
+    let parsedDeadline = "";
+    if (drive.deadline && drive.deadline !== "Open") {
+      parsedDeadline = drive.deadline.split("T")[0].split(" ")[0];
+    }
     setFormData({
       company_name: drive.company_name || "",
       title: drive.title || "",
@@ -78,7 +82,7 @@ export default function InstitutePlacementsPage() {
       min_cgpa: drive.min_cgpa || 0,
       min_verification_score: drive.min_verification_score || 0,
       description: drive.description || "",
-      deadline: drive.deadline && drive.deadline !== "Open" ? drive.deadline : "",
+      deadline: parsedDeadline,
       jd_url: drive.jd_url || "",
       jd_file_name: drive.jd_file_name || ""
     });
@@ -459,7 +463,12 @@ export default function InstitutePlacementsPage() {
                     type="date"
                     value={formData.deadline}
                     onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                    onClick={(e) => {
+                      try {
+                        (e.target as HTMLInputElement).showPicker?.();
+                      } catch {}
+                    }}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 [color-scheme:dark] cursor-pointer"
                   />
                 </div>
               </div>
