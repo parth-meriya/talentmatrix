@@ -207,3 +207,70 @@ def download_student_report(
         media_type=media_type,
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
+
+
+@router.put("/students/{student_id}", response_model=Dict[str, Any])
+@router.put("/institutes/students/{student_id}", response_model=Dict[str, Any])
+def update_student_profile(
+    student_id: int,
+    req: StudentUpdate,
+    current_user: User = Depends(RoleChecker(["institute_admin", "super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Updates student candidate profile parameters (Name, Enrollment Number, Course, CGPA, Semester, Dept).
+    Recalculates Candidate Verification Score and updates audit history.
+    """
+    student = db.query(Student).filter(Student.id == student_id).first()
+    if not student:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student candidate profile not found.")
+
+    if current_user.role == "institute_admin":
+        admin = db.query(InstituteAdmin).filter(InstituteAdmin.user_id == current_user.id).first()
+        if not admin or student.institute_id != admin.institute_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permission denied for this student record.")
+
+    if req.full_name is not None: student.full_name = req.full_name
+    if req.enrollment_number is not None: student.enrollment_number = req.enrollment_number
+    if req.current_cgpa is not None: student.current_cgpa = req.current_cgpa
+    if req.course is not None: student.course = req.course
+    if req.semester is not None: student.semester = req.semester
+    if req.graduation_year is not None: student.graduation_year = req.graduation_year
+    if req.dob is not None: student.dob = req.dob
+    if req.gender is not None: student.gender = req.gender
+    if req.address is not None: student.address = req.address
+    if req.city is not None: student.city = req.city
+    if req.linkedin_url is not None: student.linkedin_url = req.linkedin_url
+    if req.github_url is not None: student.github_url = req.github_url
+
+    if req.department_name:
+        dept = db.query(Department).filter(
+            Department.institute_id == student.institute_id,
+            Department.name == req.department_name.strip()
+        ).first()
+        if not dept:
+            dept = Department(institute_id=student.institute_id, name=req.department_name.strip())
+            db.add(dept)
+            db.commit()
+            db.refresh(dept)
+        student.department_id = dept.id
+    elif req.department_id is not None:
+        student.department_id = req.department_id
+
+    db.commit()
+
+    # Recalculate Candidate Verification Score
+    try:
+        from app.services.verification_engine import calculate_verification_score
+        calculate_verification_score(db, student.id, reason_event="Profile Updated by Administration")
+    except Exception:
+        pass
+
+    return {
+        "message": f"Student profile for {student.full_name} updated successfully.",
+        "student_id": student.id,
+        "full_name": student.full_name,
+        "enrollment_number": student.enrollment_number,
+        "current_cgpa": student.current_cgpa,
+        "course": student.course
+    }

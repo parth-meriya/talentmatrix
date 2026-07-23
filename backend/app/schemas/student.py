@@ -48,4 +48,16 @@ class StudentCreate(BaseModel):
 
 class StudentUpdate(BaseModel):
     full_name: Optional[str] = None
+    enrollment_number: Optional[str] = None
     current_cgpa: Optional[float] = None
+    course: Optional[str] = None
+    semester: Optional[str] = None
+    graduation_year: Optional[int] = None
+    department_id: Optional[int] = None
+    department_name: Optional[str] = None
+    dob: Optional[str] = None
+    gender: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    github_url: Optional[str] = None
