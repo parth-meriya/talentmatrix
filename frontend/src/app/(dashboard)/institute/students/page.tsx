@@ -13,8 +13,13 @@ export default function ManageStudentsPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Search & Filter State
+  // Search & Advanced Filter State
   const [searchQuery, setSearchQuery] = useState("");
+  const [showFilterDrawer, setShowFilterDrawer] = useState(false);
+  const [selectedCourse, setSelectedCourse] = useState("all");
+  const [minCgpaFilter, setMinCgpaFilter] = useState<number>(0);
+  const [minSkillsFilter, setMinSkillsFilter] = useState<number>(0);
+  const [selectedGradYear, setSelectedGradYear] = useState("all");
 
   // Single Student Registration Form States
   const [fullName, setFullName] = useState("");
@@ -183,15 +188,61 @@ export default function ManageStudentsPage() {
     }
   };
 
-  // Filter students based on search query (Name, Enrollment Number, Course, College)
+  // Derive unique courses for the filter dropdown
+  const availableCourses = Array.from(
+    new Set(students.map((s) => s.course || s.department).filter(Boolean))
+  );
+
+  // Calculate active filters count
+  const activeFiltersCount =
+    (selectedCourse !== "all" ? 1 : 0) +
+    (minCgpaFilter > 0 ? 1 : 0) +
+    (minSkillsFilter > 0 ? 1 : 0) +
+    (selectedGradYear !== "all" ? 1 : 0);
+
+  const resetAllFilters = () => {
+    setSelectedCourse("all");
+    setMinCgpaFilter(0);
+    setMinSkillsFilter(0);
+    setSelectedGradYear("all");
+    setSearchQuery("");
+  };
+
+  // Filter students based on search query and advanced criteria
   const filteredStudents = students.filter((st) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    const name = (st.full_name || "").toLowerCase();
-    const enroll = (st.enrollment_number || "").toLowerCase();
-    const course = (st.course || "").toLowerCase();
-    const dept = (st.department || "").toLowerCase();
-    return name.includes(q) || enroll.includes(q) || course.includes(q) || dept.includes(q);
+    // 1. Search Query Filter
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const name = (st.full_name || "").toLowerCase();
+      const enroll = (st.enrollment_number || "").toLowerCase();
+      const course = (st.course || "").toLowerCase();
+      const dept = (st.department || "").toLowerCase();
+      const matchesSearch = name.includes(q) || enroll.includes(q) || course.includes(q) || dept.includes(q);
+      if (!matchesSearch) return false;
+    }
+
+    // 2. Course Filter
+    if (selectedCourse !== "all") {
+      const stCourse = st.course || st.department || "";
+      if (stCourse !== selectedCourse) return false;
+    }
+
+    // 3. Minimum CGPA Filter
+    if (minCgpaFilter > 0) {
+      if ((st.current_cgpa || 0) < minCgpaFilter) return false;
+    }
+
+    // 4. Minimum Skills Filter
+    if (minSkillsFilter > 0) {
+      if ((st.skills?.length || 0) < minSkillsFilter) return false;
+    }
+
+    // 5. Graduation Year Filter
+    if (selectedGradYear !== "all") {
+      if (String(st.graduation_year) !== selectedGradYear) return false;
+    }
+
+    return true;
   });
 
   if (loading && students.length === 0) {
@@ -209,7 +260,7 @@ export default function ManageStudentsPage() {
       <div className="flex justify-between items-center flex-wrap gap-4 bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">🎓 Student Candidate Management</h1>
-          <p className="text-slate-400 text-xs mt-1">Search enrolled students, edit candidate details, add single students, or import CSV rosters.</p>
+          <p className="text-slate-400 text-xs mt-1">Search & filter enrolled students, edit candidate profiles, add single students, or import CSV rosters.</p>
         </div>
         <div className="flex flex-wrap gap-3">
           {!creating ? (
@@ -368,25 +419,130 @@ export default function ManageStudentsPage() {
               Enrolled Students ({filteredStudents.length} of {students.length})
             </h2>
 
-            {/* Dynamic Search Bar (Search by Name, ENO, or Course/College) */}
-            <div className="relative w-full md:w-72">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="🔍 Search name, ENO, course, college..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-2.5 text-xs text-slate-500 hover:text-white"
-                >
-                  ✕
-                </button>
-              )}
+            <div className="flex items-center gap-3 w-full md:w-auto">
+              {/* Dynamic Search Bar (Search by Name, ENO, or Course/College) */}
+              <div className="relative flex-1 md:w-64">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="🔍 Search name, ENO, course..."
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-3 top-2.5 text-xs text-slate-500 hover:text-white"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              {/* Filter Button */}
+              <button
+                type="button"
+                onClick={() => setShowFilterDrawer(!showFilterDrawer)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  showFilterDrawer || activeFiltersCount > 0
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50 shadow-md shadow-emerald-950/40"
+                    : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700"
+                }`}
+              >
+                <span>🔍 Filter</span>
+                {activeFiltersCount > 0 && (
+                  <span className="bg-emerald-500 text-slate-950 text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center">
+                    {activeFiltersCount}
+                  </span>
+                )}
+              </button>
             </div>
           </div>
+
+          {/* Expandable Advanced Filter Drawer */}
+          {showFilterDrawer && (
+            <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">🎯 Filter Candidates</h3>
+                {activeFiltersCount > 0 && (
+                  <button
+                    onClick={resetAllFilters}
+                    className="text-[11px] text-amber-400 hover:text-amber-300 font-bold transition-all"
+                  >
+                    🔄 Reset All Filters
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+                {/* Course Filter */}
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Course / Dept</label>
+                  <select
+                    value={selectedCourse}
+                    onChange={(e) => setSelectedCourse(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-slate-200 focus:outline-none focus:border-emerald-500"
+                  >
+                    <option value="all">All Courses / Departments</option>
+                    {availableCourses.map((c: any, idx) => (
+                      <option key={idx} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Min CGPA Filter */}
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Minimum CGPA</label>
+                  <select
+                    value={minCgpaFilter}
+                    onChange={(e) => setMinCgpaFilter(parseFloat(e.target.value))}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-slate-200 focus:outline-none focus:border-emerald-500 font-mono"
+                  >
+                    <option value={0}>All CGPA Scores</option>
+                    <option value={6.0}>6.0+ CGPA</option>
+                    <option value={7.0}>7.0+ CGPA</option>
+                    <option value={7.5}>7.5+ CGPA</option>
+                    <option value={8.0}>8.0+ CGPA</option>
+                    <option value={8.5}>8.5+ CGPA</option>
+                    <option value={9.0}>9.0+ CGPA</option>
+                  </select>
+                </div>
+
+                {/* Min Skills Filter */}
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Skills Count</label>
+                  <select
+                    value={minSkillsFilter}
+                    onChange={(e) => setMinSkillsFilter(parseInt(e.target.value))}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-slate-200 focus:outline-none focus:border-emerald-500"
+                  >
+                    <option value={0}>All Candidates</option>
+                    <option value={1}>1+ Verified Skills</option>
+                    <option value={3}>3+ Verified Skills</option>
+                    <option value={5}>5+ Verified Skills</option>
+                  </select>
+                </div>
+
+                {/* Graduation Year */}
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Graduation Year</label>
+                  <select
+                    value={selectedGradYear}
+                    onChange={(e) => setSelectedGradYear(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-slate-200 focus:outline-none focus:border-emerald-500 font-mono"
+                  >
+                    <option value="all">All Passing Years</option>
+                    <option value="2024">Class of 2024</option>
+                    <option value="2025">Class of 2025</option>
+                    <option value="2026">Class of 2026</option>
+                    <option value="2027">Class of 2027</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
           
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
@@ -427,7 +583,7 @@ export default function ManageStudentsPage() {
                 {filteredStudents.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-center py-12 text-slate-500">
-                      No matching student records found for "{searchQuery}".
+                      No matching student records found for the applied search & filter criteria.
                     </td>
                   </tr>
                 )}
