@@ -33,9 +33,9 @@ export default function PendingResumesPage() {
     fetchAllResumes();
   }, []);
 
-  const fetchAllResumes = async () => {
+  const fetchAllResumes = async (showLoading = true) => {
     try {
-      setLoading(true);
+      if (showLoading) setLoading(true);
       const res = await api.getAllInstituteResumes();
       setResumes(res || []);
     } catch (err: any) {
@@ -47,7 +47,7 @@ export default function PendingResumesPage() {
         setMessage({ type: "error", text: e.message || "Failed to load student resumes." });
       }
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   };
 
@@ -68,13 +68,24 @@ export default function PendingResumesPage() {
   };
 
   const handleDecision = async (statusDecision: "approved" | "needs_revision" | "rejected") => {
-    if (!activeModalResume) return;
+    if (!activeModalResume || submitting) return;
 
     setSubmitting(true);
     setMessage(null);
+
+    // Optimistic UI update for instant feedback (zero buffering)
+    const targetResumeId = activeModalResume.id;
+    setResumes((prev) =>
+      prev.map((r) =>
+        r.id === targetResumeId
+          ? { ...r, status: statusDecision, is_active: statusDecision === "approved" }
+          : r
+      )
+    );
+
     try {
       await api.submitResumeReviewDetails({
-        resume_id: activeModalResume.id,
+        resume_id: targetResumeId,
         status: statusDecision,
         review_rating: rating,
         feedback_comments: feedback || (statusDecision === "approved" ? "Approved by administration" : "Revision requested"),
@@ -82,9 +93,10 @@ export default function PendingResumesPage() {
       });
       setMessage({ type: "success", text: `Resume Version #${activeModalResume.version_number} processed (${statusDecision.replace("_", " ")})!` });
       setActiveModalResume(null);
-      await fetchAllResumes();
+      await fetchAllResumes(false);
     } catch (err: any) {
       setMessage({ type: "error", text: err.message || "Failed to submit review." });
+      await fetchAllResumes(false);
     } finally {
       setSubmitting(false);
     }
