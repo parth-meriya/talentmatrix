@@ -5,14 +5,15 @@ from app.models.student import Student, Skill, Project
 from app.models.resume import Resume
 from app.models.assessment import Score
 from app.models.workflow import PlacementDrive, PlacementApplication, VerificationScore
-from app.models.learning import CareerInsight, AIRecommendation, StudentGamification
+from app.models.learning import CareerInsight, AIRecommendation
+from app.services.ai_service import get_ai_service
 import json
 
 
 def analyze_student_profile(db: Session, student_id: int) -> CareerInsight:
     """
     Analyzes complete student data (Resume + Verification + Assessments + Placements + Skills)
-    to generate grounded Career Insights and diagnostic metrics.
+    using Google Gemini AI and database analytics to generate diagnostic summaries.
     """
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
@@ -149,7 +150,6 @@ def generate_default_recommendations(db: Session, student_id: int, insight: Care
     """
     Generates actionable AI recommendations based on student's current profile gaps.
     """
-    # Clear old non-completed recommendations
     db.query(AIRecommendation).filter(
         AIRecommendation.student_id == student_id,
         AIRecommendation.is_completed == False
@@ -157,7 +157,6 @@ def generate_default_recommendations(db: Session, student_id: int, insight: Care
 
     recs = []
 
-    # Skill Recommendation
     if insight.skill_gaps:
         recs.append(AIRecommendation(
             student_id=student_id,
@@ -167,10 +166,9 @@ def generate_default_recommendations(db: Session, student_id: int, insight: Care
             priority="high",
             difficulty="Intermediate",
             action_url="/student/roadmap",
-            reason=f"Required by 80% of hiring partners targeting your department."
+            reason="Required by hiring partners targeting your department."
         ))
 
-    # Project Recommendation
     if insight.missing_projects:
         recs.append(AIRecommendation(
             student_id=student_id,
@@ -183,7 +181,6 @@ def generate_default_recommendations(db: Session, student_id: int, insight: Care
             reason="Adding technical projects boosts your Verification Score by up to +20 points."
         ))
 
-    # Practice Test Recommendation
     recs.append(AIRecommendation(
         student_id=student_id,
         category="practice_test",
@@ -195,7 +192,6 @@ def generate_default_recommendations(db: Session, student_id: int, insight: Care
         reason="Assessment accuracy counts for 20% of your total Candidate Verification Score."
     ))
 
-    # Resume Fix Recommendation
     if insight.ats_issues:
         recs.append(AIRecommendation(
             student_id=student_id,
@@ -216,7 +212,8 @@ def generate_default_recommendations(db: Session, student_id: int, insight: Care
 
 def ask_career_coach(db: Session, student_id: int, query: str) -> Dict[str, Any]:
     """
-    RAG Grounded AI Coach response generator querying live student database context.
+    RAG Grounded AI Coach response generator powered by Google Gemini AI.
+    Queries live student database context and passes it to Gemini AI for natural language synthesis.
     """
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
@@ -234,67 +231,72 @@ def ask_career_coach(db: Session, student_id: int, query: str) -> Dict[str, Any]
     verification_score = db.query(VerificationScore).filter(VerificationScore.student_id == student_id).first()
     v_score = verification_score.overall_score if verification_score else 50.0
 
-    q_lower = query.lower()
+    skills = db.query(Skill).filter(Skill.student_id == student_id).all()
+    skill_names = [s.name for s in skills]
+
+    projects = db.query(Project).filter(Project.student_id == student_id).all()
+    project_titles = [p.title for p in projects]
+
+    active_resume = db.query(Resume).filter(Resume.student_id == student_id, Resume.is_active == True).first()
+
+    # Construct Gemini AI RAG Context Prompt
+    prompt = f"""
+You are the TalentMatrix AI Career Coach for candidate {student.full_name}.
+Here is the candidate's exact live database profile:
+- Candidate Name: {student.full_name} ({student.enrollment_number})
+- Academic Standing: {student.current_cgpa:.2f} CGPA, Course: {student.course or 'Computer Science'}
+- Candidate Verification Score: {v_score:.1f} / 100 ({verification_score.badge if verification_score else 'Needs Work'})
+  * Resume Quality Score: {verification_score.resume_quality_score if verification_score else 50:.1f} / 100
+  * Profile Completion Score: {verification_score.profile_completion_score if verification_score else 50:.1f} / 100
+  * Projects Score: {verification_score.project_quality_score if verification_score else 45:.1f} / 100
+  * Skills Score: {verification_score.skills_score if verification_score else 50:.1f} / 100
+  * Assessment Score: {verification_score.assessment_score if verification_score else 60:.1f} / 100
+- Verified Skills: {', '.join(skill_names) if skill_names else 'None registered yet'}
+- Projects: {', '.join(project_titles) if project_titles else 'None registered yet'}
+- Active Resume Status: {active_resume.status if active_resume else 'No resume uploaded'}
+- Eligible Placement Drives: {insight.placement_eligibility_count} companies
+- Key Strengths: {', '.join(insight.strengths or [])}
+- Focus Areas: {', '.join(insight.weaknesses or [])}
+
+Student Question: "{query}"
+
+Provide a natural, highly encouraging, action-oriented answer in Markdown format. Cite exact scores and specific action steps.
+"""
+
     answer = ""
-    suggested_actions = []
+    suggested_actions = ["Why is my score low?", "What should I learn next?", "Am I placement ready?"]
 
-    if "verification score" in q_lower or "score low" in q_lower or "verification" in q_lower:
-        answer = (
-            f"Your Candidate Verification Score is currently **{v_score:.1f} / 100** ({verification_score.badge if verification_score else 'Needs Work'}).\n\n"
-            f"Here is your score breakdown:\n"
-            f"• **Resume Quality (25%)**: {verification_score.resume_quality_score if verification_score else 50:.1f} / 100\n"
-            f"• **Profile Completion (20%)**: {verification_score.profile_completion_score if verification_score else 50:.1f} / 100\n"
-            f"• **Projects Score (20%)**: {verification_score.project_quality_score if verification_score else 45:.1f} / 100\n"
-            f"• **Skills Score (15%)**: {verification_score.skills_score if verification_score else 50:.1f} / 100\n"
-            f"• **Assessment Score (20%)**: {verification_score.assessment_score if verification_score else 60:.1f} / 100\n\n"
-            f"**To boost your score immediately:**\n"
-            f"1. Complete missing profile fields in Your Profile page.\n"
-            f"2. Add at least 2 technical projects to your portfolio.\n"
-            f"3. Upload an approved executive resume."
+    try:
+        ai_engine = get_ai_service()
+        gemini_response = ai_engine.generate_text(
+            prompt=prompt,
+            system_instruction="You are an expert AI Career Coach for college placement students. Answer using the student's database facts."
         )
-        suggested_actions = ["Update Profile Details", "Upload New Resume Version", "Take Practice Assessment"]
+        if gemini_response and len(gemini_response.strip()) > 20:
+            answer = gemini_response.strip()
+    except Exception as e:
+        print("Gemini AI API call fallback:", e)
 
-    elif "learn next" in q_lower or "roadmap" in q_lower or "skill" in q_lower:
-        gaps = ", ".join(insight.skill_gaps) if insight.skill_gaps else "System Design, Microservices, and SQL Optimization"
-        answer = (
-            f"Based on your profile analysis and target industry drives, you should focus on **{gaps}**.\n\n"
-            f"I have auto-generated custom learning roadmaps for you under the **Learning Roadmap** tab. "
-            f"Completing these modules will unlock completion badges and increase your Candidate Verification Score."
-        )
-        suggested_actions = ["Open Learning Roadmap", "Start SQL Practice", "View Project Ideas"]
-
-    elif "resume" in q_lower or "ats" in q_lower or "improve resume" in q_lower:
-        issues = "\n".join([f"• {issue}" for issue in insight.ats_issues]) if insight.ats_issues else "• Your active resume is approved and formatted cleanly."
-        answer = (
-            f"**Resume Health Diagnostic:**\n{issues}\n\n"
-            f"Make sure your resume lists quantifiable project impact (e.g. 'Built React dashboard serving 500+ users'), "
-            f"uses standard section headers, and matches company job descriptions."
-        )
-        suggested_actions = ["Go to Resume Hub", "Inspect Active Resume", "Upload Revised Version"]
-
-    elif "company" in q_lower or "companies" in q_lower or "drive" in q_lower or "eligible" in q_lower:
-        answer = (
-            f"You are currently eligible for **{insight.placement_eligibility_count} active placement drives** based on your CGPA ({student.current_cgpa:.2f}) "
-            f"and Verification Score ({v_score:.1f}).\n\n"
-            f"Target recruiters expect strong core fundamentals in Data Structures, SQL Database Design, and Web Architecture."
-        )
-        suggested_actions = ["View Placement Drives", "Apply to Eligible Jobs", "Schedule Mock Interview"]
-
-    elif "placement ready" in q_lower or "am i ready" in q_lower or "readiness" in q_lower:
-        answer = (
-            f"Your Placement Readiness Status is **{insight.readiness_badge}** with an overall index of **{insight.career_readiness_score:.1f}%**.\n\n"
-            f"**Key Strengths:**\n" + "\n".join([f"• {s}" for s in insight.strengths]) + "\n\n"
-            f"**Recommended Focus Areas:**\n" + "\n".join([f"• {w}" for w in insight.weaknesses])
-        )
-        suggested_actions = ["Start Skill Roadmap", "Take Assessment Test", "Review Applications"]
-
-    else:
-        answer = (
-            f"Hello {student.full_name}! I am your TalentMatrix AI Career Coach. "
-            f"I continuously analyze your profile ({student.current_cgpa:.2f} CGPA, {v_score:.1f} Verification Score). "
-            f"You can ask me about your verification score, learning roadmap, resume feedback, or placement eligibility!"
-        )
-        suggested_actions = ["Why is my score low?", "What should I learn next?", "Am I placement ready?"]
+    # Fallback to grounded rule engine if Gemini AI API key is not configured or offline
+    if not answer:
+        q_lower = query.lower()
+        if "verification score" in q_lower or "score low" in q_lower or "verification" in q_lower:
+            answer = (
+                f"Your Candidate Verification Score is currently **{v_score:.1f} / 100** ({verification_score.badge if verification_score else 'Needs Work'}).\n\n"
+                f"Here is your score breakdown:\n"
+                f"• **Resume Quality (25%)**: {verification_score.resume_quality_score if verification_score else 50:.1f} / 100\n"
+                f"• **Profile Completion (20%)**: {verification_score.profile_completion_score if verification_score else 50:.1f} / 100\n"
+                f"• **Projects Score (20%)**: {verification_score.project_quality_score if verification_score else 45:.1f} / 100\n"
+                f"• **Skills Score (15%)**: {verification_score.skills_score if verification_score else 50:.1f} / 100\n"
+                f"• **Assessment Score (20%)**: {verification_score.assessment_score if verification_score else 60:.1f} / 100"
+            )
+            suggested_actions = ["Update Profile Details", "Upload New Resume Version", "Take Practice Assessment"]
+        elif "learn next" in q_lower or "roadmap" in q_lower or "skill" in q_lower:
+            gaps = ", ".join(insight.skill_gaps) if insight.skill_gaps else "SQL Optimization, React, and REST APIs"
+            answer = f"Based on your database profile, focus on mastering **{gaps}** under the **Learning Roadmap** tab."
+            suggested_actions = ["Open Learning Roadmap", "Start SQL Practice", "View Project Ideas"]
+        else:
+            answer = f"Hello {student.full_name}! I am your Gemini-powered AI Career Coach. Your current CGPA is {student.current_cgpa:.2f} and your Candidate Verification Score is {v_score:.1f}/100."
 
     return {
         "query": query,
