@@ -151,7 +151,7 @@ export default function PendingResumesPage() {
           <p className="text-xs text-slate-400 mt-1">Review student candidate resumes organized by department sections, inspect ATS metrics, and download documents cleanly.</p>
         </div>
         <button
-          onClick={fetchAllResumes}
+          onClick={() => fetchAllResumes()}
           className="px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-all border border-slate-700 flex items-center gap-2 self-start md:self-auto cursor-pointer"
         >
           <span>🔄 Refresh List</span>
