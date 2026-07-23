@@ -148,63 +148,152 @@ def analyze_student_profile(db: Session, student_id: int) -> CareerInsight:
 
 def generate_default_recommendations(db: Session, student_id: int, insight: CareerInsight):
     """
-    Generates actionable AI recommendations based on student's current profile gaps.
+    Generates actionable AI recommendations based on student's current profile gaps using Google Gemini AI.
     """
     db.query(AIRecommendation).filter(
         AIRecommendation.student_id == student_id,
         AIRecommendation.is_completed == False
     ).delete()
 
-    recs = []
+    student = db.query(Student).filter(Student.id == student_id).first()
+    active_resume = db.query(Resume).filter(Resume.student_id == student_id, Resume.is_active == True).first()
+    if not active_resume:
+        active_resume = db.query(Resume).filter(Resume.student_id == student_id).order_by(Resume.id.desc()).first()
 
-    if insight.skill_gaps:
-        recs.append(AIRecommendation(
+    skills = db.query(Skill).filter(Skill.student_id == student_id).all()
+    skill_names = [s.name for s in skills]
+
+    projects = db.query(Project).filter(Project.student_id == student_id).all()
+    project_titles = [p.title for p in projects]
+
+    verification_score = db.query(VerificationScore).filter(VerificationScore.student_id == student_id).first()
+    v_score = verification_score.overall_score if verification_score else 50.0
+
+    gemini_recs = []
+
+    # Attempt Google Gemini AI structured recommendation generation
+    try:
+        ai_engine = get_ai_service()
+        prompt = f"""
+Analyze student candidate {student.full_name} ({student.enrollment_number}):
+- CGPA: {student.current_cgpa:.2f}
+- Candidate Verification Score: {v_score:.1f} / 100 ({verification_score.badge if verification_score else 'Pending Review'})
+- Active Resume Status: {active_resume.status if active_resume else 'No upload'} (File: {active_resume.file_name if active_resume else 'None'})
+- Registered Skills: {', '.join(skill_names) if skill_names else 'None registered'}
+- Registered Projects: {', '.join(project_titles) if project_titles else 'None registered'}
+- ATS Issues: {', '.join(insight.ats_issues or [])}
+- Missing Skills: {', '.join(insight.skill_gaps or [])}
+
+Generate 3-4 personalized AI recommendations in valid JSON format array:
+[
+  {{
+    "category": "resume",
+    "title": "Short title",
+    "description": "Specific guidance",
+    "priority": "high",
+    "difficulty": "Intermediate",
+    "action_url": "/student/resume",
+    "reason": "Why recommended"
+  }}
+]
+Valid categories: "resume", "skill", "project", "practice_test".
+Valid action_urls: "/student/resume", "/student/roadmap", "/student/tests".
+Return ONLY raw JSON array.
+"""
+        response_text = ai_engine.generate_text(
+            prompt=prompt,
+            system_instruction="You are an expert AI Career Coach synthesizing JSON recommendations."
+        )
+
+        if response_text and ("[" in response_text and "]" in response_text):
+            json_str = response_text[response_text.find("["):response_text.rfind("]")+1]
+            items = json.loads(json_str)
+            for item in items:
+                gemini_recs.append(AIRecommendation(
+                    student_id=student_id,
+                    category=item.get("category", "skill"),
+                    title=item.get("title", "AI Profile Booster"),
+                    description=item.get("description", "Recommended by Gemini AI analysis."),
+                    priority=item.get("priority", "high"),
+                    difficulty=item.get("difficulty", "Intermediate"),
+                    action_url=item.get("action_url", "/student/roadmap"),
+                    reason=item.get("reason", "Generated via Gemini AI analysis of your approved resume & skills.")
+                ))
+    except Exception as e:
+        print("Gemini AI recommendation fallback:", e)
+
+    # Fallback default recommendations if Gemini response is unavailable
+    if not gemini_recs:
+        if active_resume and active_resume.status == "approved":
+            gemini_recs.append(AIRecommendation(
+                student_id=student_id,
+                category="resume",
+                title="✅ Resume Approved by Institute Admin",
+                description="Your active resume has been verified and approved by Institute Placement Cell.",
+                priority="medium",
+                difficulty="Beginner",
+                action_url="/student/resume",
+                reason="Verified ATS resume boosts placement eligibility by +25 points."
+            ))
+        elif active_resume:
+            gemini_recs.append(AIRecommendation(
+                student_id=student_id,
+                category="resume",
+                title="📄 Pending Institute Resume Approval",
+                description=f"Resume Version #{active_resume.version_number} is pending review by Institute Admin.",
+                priority="high",
+                difficulty="Beginner",
+                action_url="/student/resume",
+                reason="Admin approval unlocks full placement drive applications."
+            ))
+        else:
+            gemini_recs.append(AIRecommendation(
+                student_id=student_id,
+                category="resume",
+                title="📤 Upload Verified Resume PDF",
+                description="Upload your latest resume to trigger automated ATS parsing & admin review.",
+                priority="high",
+                difficulty="Beginner",
+                action_url="/student/resume",
+                reason="Missing active resume caps your Verification Score."
+            ))
+
+        if insight.skill_gaps:
+            gemini_recs.append(AIRecommendation(
+                student_id=student_id,
+                category="skill",
+                title=f"Master {insight.skill_gaps[0]}",
+                description=f"Mastering {insight.skill_gaps[0]} will increase your placement eligibility count and candidate ranking.",
+                priority="high",
+                difficulty="Intermediate",
+                action_url="/student/roadmap",
+                reason="Required by hiring partners targeting your department."
+            ))
+
+        if insight.missing_projects:
+            gemini_recs.append(AIRecommendation(
+                student_id=student_id,
+                category="project",
+                title=f"Build: {insight.missing_projects[0]}",
+                description="Build a production-grade portfolio project to showcase on GitHub and resume.",
+                priority="high",
+                difficulty="Intermediate",
+                action_url="/student/roadmap",
+                reason="Adding technical projects boosts your Verification Score by up to +20 points."
+            ))
+
+        gemini_recs.append(AIRecommendation(
             student_id=student_id,
-            category="skill",
-            title=f"Master {insight.skill_gaps[0]}",
-            description=f"Mastering {insight.skill_gaps[0]} will increase your placement eligibility count and candidate ranking.",
-            priority="high",
+            category="practice_test",
+            title="Complete Full-Stack Technical Practice Assessment",
+            description="Take the benchmark practice assessment to evaluate DSA, System Design, and Database concepts.",
+            priority="medium",
             difficulty="Intermediate",
-            action_url="/student/roadmap",
-            reason="Required by hiring partners targeting your department."
+            action_url="/student/tests",
+            reason="Assessment accuracy counts for 20% of your total Candidate Verification Score."
         ))
 
-    if insight.missing_projects:
-        recs.append(AIRecommendation(
-            student_id=student_id,
-            category="project",
-            title=f"Build: {insight.missing_projects[0]}",
-            description="Build a production-grade portfolio project to showcase on GitHub and resume.",
-            priority="high",
-            difficulty="Intermediate",
-            action_url="/student/roadmap",
-            reason="Adding technical projects boosts your Verification Score by up to +20 points."
-        ))
-
-    recs.append(AIRecommendation(
-        student_id=student_id,
-        category="practice_test",
-        title="Complete Full-Stack Technical Practice Assessment",
-        description="Take the benchmark practice assessment to evaluate DSA, System Design, and Database concepts.",
-        priority="medium",
-        difficulty="Intermediate",
-        action_url="/student/tests",
-        reason="Assessment accuracy counts for 20% of your total Candidate Verification Score."
-    ))
-
-    if insight.ats_issues:
-        recs.append(AIRecommendation(
-            student_id=student_id,
-            category="resume",
-            title="Fix Resume ATS Keywords & Layout",
-            description=insight.ats_issues[0],
-            priority="high",
-            difficulty="Beginner",
-            action_url="/student/resume",
-            reason="ATS formatting issues prevent institute admins from approving your application."
-        ))
-
-    for r in recs:
+    for r in gemini_recs:
         db.add(r)
 
     db.commit()

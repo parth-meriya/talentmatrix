@@ -409,6 +409,13 @@ def submit_resume_review(
     event_label = f"Resume Approved v{resume.version_number}" if req.status == "approved" else f"Resume Review ({req.status})"
     score = calculate_verification_score(db, resume.student_id, reason_event=event_label)
 
+    # Trigger Gemini AI Career Profile Analysis & Recommendations Update
+    try:
+        from app.services.career_coach_service import analyze_student_profile
+        analyze_student_profile(db, resume.student_id)
+    except Exception as e:
+        print("Gemini AI Career Coach analysis trigger fallback:", e)
+
     # Notify student
     student = db.query(Student).filter(Student.id == resume.student_id).first()
     if student:
