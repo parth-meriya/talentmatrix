@@ -21,11 +21,11 @@ export const getFileUrl = (url: string | null | undefined): string => {
     return url;
   }
   const cleanPath = url.startsWith("/") ? url : `/${url}`;
-  let host = "localhost";
-  if (typeof window !== "undefined" && window.location.hostname) {
-    host = window.location.hostname;
+  let baseApi = API_BASE_URL.replace(/\/+$/, "");
+  if (!baseApi.endsWith("/api/v1")) {
+    baseApi += "/api/v1";
   }
-  return `http://${host}:8000/api/v1/workflows/download-file?path=${encodeURIComponent(cleanPath)}`;
+  return `${baseApi}/workflows/download-file?path=${encodeURIComponent(cleanPath)}`;
 };
 
 export const downloadFile = (fileUrl: string | null | undefined, defaultFileName?: string) => {
