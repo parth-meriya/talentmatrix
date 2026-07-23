@@ -249,8 +249,18 @@ export const api = {
   },
 
   updateInstituteStudentProfile: async (studentId: number, data: any) => {
-    const res = await axiosInstance.put(`institutes/students/${studentId}`, data);
-    return res.data;
+    try {
+      const res = await axiosInstance.put(`institutes/students/${studentId}`, data);
+      return res.data;
+    } catch (e) {
+      try {
+        const res = await axiosInstance.put(`institutes/student/${studentId}`, data);
+        return res.data;
+      } catch (err) {
+        const res = await axiosInstance.put(`students/${studentId}`, data);
+        return res.data;
+      }
+    }
   },
 
   // Assessments

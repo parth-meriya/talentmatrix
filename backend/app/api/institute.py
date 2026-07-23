@@ -210,6 +210,7 @@ def download_student_report(
 
 
 @router.put("/students/{student_id}", response_model=Dict[str, Any])
+@router.put("/student/{student_id}", response_model=Dict[str, Any])
 def update_student_profile(
     student_id: int,
     req: StudentUpdate,
@@ -220,7 +221,7 @@ def update_student_profile(
     Updates student candidate profile parameters (Name, Enrollment Number, Course, CGPA, Semester, Dept).
     Recalculates Candidate Verification Score and updates audit history.
     """
-    student = db.query(Student).filter(Student.id == student_id).first()
+    student = db.query(Student).filter((Student.id == student_id) | (Student.user_id == student_id)).first()
     if not student:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student candidate profile not found.")
 
