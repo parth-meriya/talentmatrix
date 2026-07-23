@@ -269,8 +269,9 @@ export const api = {
     return res.data;
   },
   
-  submitAssessmentAnswers: async (id: number, answers: any) => {
-    const res = await axiosInstance.post(`assessments/submit/${id}`, { answers });
+  submitAssessmentAnswers: async (id: number, answersOrPayload: any) => {
+    const payload = Array.isArray(answersOrPayload) ? { answers: answersOrPayload } : answersOrPayload;
+    const res = await axiosInstance.post(`assessments/submit/${id}`, payload);
     return res.data;
   },
 
@@ -490,11 +491,6 @@ export const api = {
   },
 
   // Sprint 2 Assessment & Placement Extensions
-  submitAssessmentAnswers: async (assessmentId: number, data: any) => {
-    const res = await axiosInstance.post(`assessments/submit/${assessmentId}`, data);
-    return res.data;
-  },
-
   getStudentAssessmentResults: async () => {
     const res = await axiosInstance.get("assessments/results/student");
     return res.data;
