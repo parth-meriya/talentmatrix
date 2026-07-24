@@ -638,9 +638,9 @@ export default function ManageStudentsPage() {
                     </td>
                     <td className="py-4 px-4 font-mono text-amber-400 font-bold">{st.passing_year || st.graduation_year || "N/A"}</td>
                     <td className="py-4 px-4 text-emerald-400 font-bold font-mono">{st.current_cgpa ? st.current_cgpa.toFixed(2) : "0.00"}</td>
-                    <td className="py-4 px-4">
-                      <span className="bg-purple-500/10 text-purple-300 text-[10px] font-bold px-2.5 py-1 rounded-full border border-purple-500/30">
-                        {st.skills?.length || 0} Skills
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <span className="bg-purple-500/10 text-purple-300 text-[10px] font-bold px-2.5 py-1 rounded-full border border-purple-500/30 whitespace-nowrap inline-block">
+                        {st.skills?.length || 0} Verified {st.skills?.length === 1 ? "Skill" : "Skills"}
                       </span>
                     </td>
                     <td className="py-4 px-4 text-right">

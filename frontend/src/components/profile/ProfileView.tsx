@@ -412,9 +412,9 @@ export default function ProfileView({ roleFilter }: ProfileViewProps) {
                   </h3>
                   <div>
                     <p className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-3">Core Skills</p>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2.5 items-center">
                       {profile?.role_details?.skills?.map((sk: any, idx: number) => (
-                        <span key={idx} className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-xl text-xs font-bold">
+                        <span key={idx} className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap inline-flex items-center gap-1 leading-normal shadow-sm">
                           {sk.name} <span className="text-[10px] text-slate-400 font-normal">({sk.proficiency})</span>
                         </span>
                       ))}

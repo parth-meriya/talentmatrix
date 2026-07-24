@@ -160,11 +160,11 @@ export default function StudentProfilePage() {
             <div className="space-y-6">
               <div>
                 <span className="text-slate-500 text-xs uppercase font-bold tracking-wider">Indexed Skills</span>
-                <div className="flex flex-wrap gap-2 mt-2">
+                <div className="flex flex-wrap gap-2.5 items-center mt-2">
                   {profile?.skills?.map((sk: any) => (
                     <span
                       key={sk.id}
-                      className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs px-3 py-1 rounded-full font-medium"
+                      className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs px-3 py-1.5 rounded-full font-medium whitespace-nowrap inline-flex items-center gap-1 leading-normal shadow-sm"
                     >
                       {sk.name} ({sk.proficiency})
                     </span>
