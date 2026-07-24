@@ -129,7 +129,8 @@ export default function ManageStudentsPage() {
       gender: student.gender || "",
       city: student.city || "",
       linkedin_url: student.linkedin_url || "",
-      github_url: student.github_url || ""
+      github_url: student.github_url || "",
+      password: ""
     });
   };
 
