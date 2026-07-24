@@ -34,6 +34,7 @@ export default function ManageStudentsPage() {
 
   // Edit Student Modal State
   const [editingStudent, setEditingStudent] = useState<any | null>(null);
+  const [showPasswordInput, setShowPasswordInput] = useState(false);
   const [editFormData, setEditFormData] = useState({
     full_name: "",
     enrollment_number: "",
@@ -758,19 +759,36 @@ export default function ManageStudentsPage() {
                   />
                 </div>
 
-                <div className="md:col-span-2 bg-slate-950 border border-slate-800 p-4 rounded-2xl space-y-2">
-                  <label className="block font-bold text-amber-300 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                    <span>🔑 Reset Candidate Account Password (Institute Admin Only)</span>
-                  </label>
-                  <input
-                    type="password"
-                    value={editFormData.password}
-                    onChange={(e) => setEditFormData({ ...editFormData, password: e.target.value })}
-                    placeholder="Leave blank to keep existing password, or enter new password..."
-                    className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-amber-500 font-mono text-xs"
-                  />
+                <div className="md:col-span-2 bg-slate-950 border border-amber-500/30 p-4 rounded-2xl space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block font-bold text-amber-300 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                      <span>🔑 Reset Candidate Account Password</span>
+                    </label>
+                    <span className="text-[10px] bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-mono font-bold">
+                      Default: StudentPass123!
+                    </span>
+                  </div>
+
+                  <div className="relative">
+                    <input
+                      type={showPasswordInput ? "text" : "password"}
+                      value={editFormData.password}
+                      onChange={(e) => setEditFormData({ ...editFormData, password: e.target.value })}
+                      placeholder="Current Password: StudentPass123! (Type new password to update)"
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 pr-10 text-white placeholder-slate-400 focus:outline-none focus:border-amber-500 font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswordInput(!showPasswordInput)}
+                      className="absolute right-3 top-3 text-xs text-slate-400 hover:text-white cursor-pointer"
+                      title={showPasswordInput ? "Hide Password" : "Show Password"}
+                    >
+                      {showPasswordInput ? "🙈" : "👁️"}
+                    </button>
+                  </div>
+
                   <p className="text-[10px] text-slate-400">
-                    Students cannot change their own passwords. Entering a value here will instantly update this student's login password.
+                    Students cannot change their own passwords. Active password: <strong className="text-amber-300 font-mono font-bold">StudentPass123!</strong> (or previously updated password).
                   </p>
                 </div>
               </div>
