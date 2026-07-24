@@ -248,15 +248,15 @@ export default function StudentResumePage() {
                       <span>📄</span>
                       <span className="truncate max-w-40">{item.file_name}</span>
                     </td>
-                    <td className="py-3.5 px-4">
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border whitespace-nowrap inline-block ${
                         item.status === "approved"
                           ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
                           : item.status === "rejected"
                           ? "bg-red-500/10 text-red-300 border-red-500/30"
                           : "bg-amber-500/10 text-amber-300 border-amber-500/30"
                       }`}>
-                        {item.status}
+                        {item.status.replace(/_/g, " ")}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-slate-400">{item.created_at?.slice(0, 10)}</td>

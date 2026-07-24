@@ -170,8 +170,8 @@ export default function AdminInstitutesPage() {
                     <td className="py-3 px-4 text-white font-bold">{inst.name}</td>
                     <td className="py-3 px-4 font-mono">{inst.domain}</td>
                     <td className="py-3 px-4">{inst.address}</td>
-                    <td className="py-3 px-4">
-                      <span className="bg-emerald-500/10 text-emerald-400 text-[10px] uppercase font-bold px-2 py-1 rounded border border-emerald-500/20">
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <span className="bg-emerald-500/10 text-emerald-400 text-[10px] uppercase font-bold px-2 py-1 rounded border border-emerald-500/20 whitespace-nowrap inline-block">
                         {inst.subscription_status}
                       </span>
                     </td>

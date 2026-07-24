@@ -347,15 +347,15 @@ export default function InstitutePlacementsPage() {
                           )}
                         </td>
 
-                        <td className="py-4 px-4">
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider whitespace-nowrap inline-block ${
                             app.status === "selected" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30" :
                             app.status === "rejected" ? "bg-red-500/10 text-red-400 border border-red-500/30" :
                             app.status === "shortlisted" ? "bg-blue-500/10 text-blue-400 border border-blue-500/30" :
                             app.status === "interview_scheduled" ? "bg-purple-500/10 text-purple-300 border border-purple-500/30" :
-                            "bg-slate-800 text-slate-300"
+                            "bg-slate-800 text-slate-300 border border-slate-700"
                           }`}>
-                            {app.status.replace("_", " ")}
+                            {app.status.replace(/_/g, " ")}
                           </span>
                         </td>
 

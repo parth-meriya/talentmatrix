@@ -288,7 +288,7 @@ export default function PendingResumesPage() {
                     Version #{r.version_number}
                   </span>
                   <span
-                    className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${
+                    className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border whitespace-nowrap shrink-0 inline-block ${
                       r.status === "approved" || r.is_active
                         ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
                         : r.status === "pending"
