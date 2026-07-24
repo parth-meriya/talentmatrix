@@ -72,6 +72,33 @@ def get_institute_dashboard_analytics(
     
     weak_skill_clusters = get_live_weak_skill_clusters(db, student_ids)
 
+    # Dynamic Branch-Wise Analytics (Only include branches with at least 1 student)
+    branch_groups: Dict[str, List[Student]] = {}
+    for st in students:
+        b_name = st.branch or st.course or "General / Unassigned"
+        if b_name not in branch_groups:
+            branch_groups[b_name] = []
+        branch_groups[b_name].append(st)
+
+    branch_wise_analytics = []
+    for b_name, b_students in branch_groups.items():
+        if len(b_students) == 0:
+            continue  # Exclude branches with 0 students
+        b_ids = [s.id for s in b_students]
+        b_avg_cgpa = sum(s.current_cgpa for s in b_students) / len(b_students) if b_students else 0.0
+        b_skills_count = db.query(Skill).filter(Skill.student_id.in_(b_ids)).count()
+        b_avg_skills = round(b_skills_count / len(b_students), 1) if b_students else 0.0
+        v_rec = db.query(VerificationScore.overall_score).filter(VerificationScore.student_id.in_(b_ids)).all()
+        b_avg_v = sum(v[0] for v in v_rec) / len(v_rec) if v_rec else 50.0
+
+        branch_wise_analytics.append({
+            "branch": b_name,
+            "total_students": len(b_students),
+            "average_cgpa": round(b_avg_cgpa, 2),
+            "avg_skills": b_avg_skills,
+            "readiness_rate": f"{round(b_avg_v)}%"
+        })
+
     return {
         "institute_name": admin.institute.name,
         "total_students": student_count,
@@ -83,7 +110,8 @@ def get_institute_dashboard_analytics(
             "Average (7.0-8.0)": cgpa_7,
             "Needs Improvement (<7.0)": cgpa_low
         },
-        "weak_skill_clusters": weak_skill_clusters
+        "weak_skill_clusters": weak_skill_clusters,
+        "branch_wise_analytics": branch_wise_analytics
     }
 
 @router.get("/platform")

@@ -118,6 +118,62 @@ export default function InstituteDashboard() {
         {/* Live Weak Skill Clusters Component */}
         <WeakSkillClusters clusters={analytics?.weak_skill_clusters} />
       </div>
+
+      {/* Branch-Wise Student Analytics Section */}
+      <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div>
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <span>🏛️ Active Branch-Wise Student Dashboard</span>
+            </h2>
+            <p className="text-xs text-slate-400">
+              Only displaying branches with active candidate registrations ({analytics?.branch_wise_analytics?.length || 0} Active Branches)
+            </p>
+          </div>
+          <span className="text-xs bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full font-bold">
+            Live Database Data
+          </span>
+        </div>
+
+        {(!analytics?.branch_wise_analytics || analytics.branch_wise_analytics.length === 0) ? (
+          <div className="p-8 text-center bg-slate-950/80 border border-slate-800/80 rounded-2xl space-y-2">
+            <span className="text-3xl block">📂</span>
+            <h3 className="text-sm font-bold text-white">No Active Branches Available</h3>
+            <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              Branches without registered students are automatically hidden. Import candidates in <strong className="text-emerald-400">Manage Students</strong> to activate branch analytics.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {analytics.branch_wise_analytics.map((ba: any, idx: number) => (
+              <div key={idx} className="bg-slate-950 border border-slate-800 p-5 rounded-2xl space-y-3 hover:border-emerald-500/40 transition-all">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="text-sm font-bold text-white">{ba.branch}</h3>
+                    <span className="text-[11px] text-emerald-400 font-bold font-mono">
+                      {ba.total_students} {ba.total_students === 1 ? "Student" : "Students"} Enrolled
+                    </span>
+                  </div>
+                  <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 font-mono font-bold">
+                    {ba.readiness_rate} Ready
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/60 text-xs">
+                  <div>
+                    <span className="text-[10px] text-slate-500 block uppercase font-bold">Avg CGPA</span>
+                    <span className="font-mono text-white font-bold">{ba.average_cgpa}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-500 block uppercase font-bold">Avg Skills</span>
+                    <span className="font-mono text-purple-400 font-bold">{ba.avg_skills}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
