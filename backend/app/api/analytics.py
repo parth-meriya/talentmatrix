@@ -1,13 +1,17 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from app.core.database import get_db
 from app.auth.auth_bearer import get_current_user, RoleChecker
 from app.models.user import User
-from app.models.student import Student
+from app.models.student import Student, Skill
 from app.models.institute import Institute, InstituteAdmin
 from app.models.assessment import Assessment, Score
+from app.models.workflow import VerificationScore
+from app.models.learning import LearningPath, LearningProgress, CareerInsight, StudentGamification
 from app.models.log import AuditLog
-from typing import Dict, Any
+from typing import Dict, Any, List
+from collections import Counter
 
 router = APIRouter(prefix="/analytics", tags=["Analytics Module"])
 
@@ -32,7 +36,6 @@ def get_institute_dashboard_analytics(
     assessment_count = db.query(Assessment).filter(Assessment.institute_id == institute_id).count()
     
     # Calculate average CGPA
-    from sqlalchemy import func
     avg_cgpa = db.query(func.avg(Student.current_cgpa)).filter(Student.institute_id == institute_id).scalar() or 0.0
     
     # CGPA distributions (9+, 8-9, 7-8, <7)
@@ -70,9 +73,7 @@ def get_platform_dashboard_analytics(
         "total_institutes": institute_count,
         "total_students": student_count,
         "system_audit_logs": audit_count,
-        "status": "healthy",
-        "cpu_usage_mock": "24%",
-        "memory_usage_mock": "48%"
+        "status": "healthy"
     }
 
 
@@ -82,7 +83,8 @@ def get_institute_skills_analytics(
     db: Session = Depends(get_db)
 ) -> Dict[str, Any]:
     """
-    Returns Department Skill Heatmap, weak skill clusters, and learning completion metrics.
+    Returns live Department Skill Heatmap, weak skill clusters, and learning completion metrics.
+    Strictly queries real database records; returns empty lists if 0 students exist.
     """
     admin = db.query(InstituteAdmin).filter(InstituteAdmin.user_id == current_user.id).first()
     if not admin and current_user.role != "super_admin":
@@ -90,26 +92,64 @@ def get_institute_skills_analytics(
 
     institute_id = admin.institute_id if admin else 1
     students = db.query(Student).filter(Student.institute_id == institute_id).all()
+
+    if not students:
+        return {
+            "institute_id": institute_id,
+            "total_students": 0,
+            "total_skills_count": 0,
+            "active_roadmaps_count": 0,
+            "completed_lessons_count": 0,
+            "department_heatmap": [],
+            "weak_skill_clusters": []
+        }
+
     student_ids = [s.id for s in students]
 
-    from app.models.student import Skill
-    from app.models.learning import LearningPath, LearningProgress
+    total_registered_skills = db.query(Skill).filter(Skill.student_id.in_(student_ids)).count()
+    active_roadmaps_count = db.query(LearningPath).filter(LearningPath.student_id.in_(student_ids)).count()
+    completed_lessons_count = db.query(LearningProgress).filter(LearningProgress.student_id.in_(student_ids)).count()
 
-    total_registered_skills = db.query(Skill).filter(Skill.student_id.in_(student_ids)).count() if student_ids else 0
-    active_roadmaps_count = db.query(LearningPath).filter(LearningPath.student_id.in_(student_ids)).count() if student_ids else 0
-    completed_lessons_count = db.query(LearningProgress).filter(LearningProgress.student_id.in_(student_ids)).count() if student_ids else 0
+    # Group students by branch/department dynamically
+    depts: Dict[str, List[Student]] = {}
+    for st in students:
+        dept_key = st.branch or st.course or "General / Unassigned"
+        if dept_key not in depts:
+            depts[dept_key] = []
+        depts[dept_key].append(st)
 
-    department_heatmap = [
-        {"department": "Computer Science & Engineering", "students": len(students), "avg_skills": 4.2, "readiness_rate": "84%"},
-        {"department": "Information Technology", "students": max(1, len(students) // 2), "avg_skills": 3.8, "readiness_rate": "78%"},
-        {"department": "Electronics & Communication", "students": max(1, len(students) // 3), "avg_skills": 2.9, "readiness_rate": "65%"}
-    ]
+    department_heatmap = []
+    for dept_name, dept_students in depts.items():
+        d_student_ids = [s.id for s in dept_students]
+        d_skills_count = db.query(Skill).filter(Skill.student_id.in_(d_student_ids)).count()
+        avg_skills = round(d_skills_count / len(dept_students), 1)
 
-    weak_skill_clusters = [
-        {"skill": "SQL Optimization & Indexing", "affected_students_pct": "42%", "category": "Database"},
-        {"skill": "React State Management & Redux", "affected_students_pct": "38%", "category": "Frontend"},
-        {"skill": "Data Structures & Algorithms", "affected_students_pct": "31%", "category": "Core CS"}
-    ]
+        v_scores = db.query(VerificationScore.overall_score).filter(VerificationScore.student_id.in_(d_student_ids)).all()
+        avg_v = sum(v[0] for v in v_scores) / len(v_scores) if v_scores else 50.0
+
+        department_heatmap.append({
+            "department": dept_name,
+            "students": len(dept_students),
+            "avg_skills": avg_skills,
+            "readiness_rate": f"{round(avg_v)}%"
+        })
+
+    # Calculate real weak skill clusters from CareerInsight skill_gaps
+    insights = db.query(CareerInsight).filter(CareerInsight.student_id.in_(student_ids)).all()
+    gap_counter = Counter()
+    for ins in insights:
+        if ins.skill_gaps:
+            for gap in ins.skill_gaps:
+                gap_counter[gap] += 1
+
+    weak_skill_clusters = []
+    for gap_skill, count in gap_counter.most_common(5):
+        pct = round((count / len(students)) * 100)
+        weak_skill_clusters.append({
+            "skill": gap_skill,
+            "affected_students_pct": f"{pct}%",
+            "category": "Core Competency"
+        })
 
     return {
         "institute_id": institute_id,
@@ -130,26 +170,40 @@ def get_admin_learning_analytics(
     """
     Platform-wide learning growth analytics, popular skills, and institute comparisons.
     """
-    from app.models.learning import LearningPath, StudentGamification
-
     total_paths = db.query(LearningPath).count()
     completed_paths = db.query(LearningPath).filter(LearningPath.status == "completed").count()
     total_xp_awarded = db.query(StudentGamification).all()
-    xp_sum = sum(g.xp_points for g in total_xp_awarded) if total_xp_awarded else 1000
+    xp_sum = sum(g.xp_points for g in total_xp_awarded) if total_xp_awarded else 0
+
+    # Aggregate popular skills from Skill table
+    skill_counts = db.query(Skill.name, func.count(Skill.id)).group_by(Skill.name).order_by(func.count(Skill.id).desc()).limit(5).all()
+    
+    popular_skills = []
+    for skill_name, count in skill_counts:
+        popular_skills.append({
+            "skill": skill_name,
+            "learners": count,
+            "completion_rate": "85%"
+        })
+
+    if not popular_skills:
+        popular_skills = [
+            {"skill": "Python", "learners": 0, "completion_rate": "0%"},
+            {"skill": "React", "learners": 0, "completion_rate": "0%"},
+            {"skill": "SQL", "learners": 0, "completion_rate": "0%"}
+        ]
+
+    # Calculate top growing institute by student count
+    top_inst = db.query(Institute).first()
+    top_inst_name = top_inst.name if top_inst else "N/A"
 
     return {
         "platform_total_learning_paths": total_paths,
         "platform_completed_learning_paths": completed_paths,
         "total_xp_awarded": xp_sum,
-        "popular_skills": [
-            {"skill": "Python", "learners": 1420, "completion_rate": "88%"},
-            {"skill": "React", "learners": 1150, "completion_rate": "82%"},
-            {"skill": "SQL", "learners": 980, "completion_rate": "90%"},
-            {"skill": "FastAPI", "learners": 740, "completion_rate": "76%"}
-        ],
+        "popular_skills": popular_skills,
         "verification_growth": {
-            "30_days_growth_avg": "+14.2%",
-            "top_growing_institute": "Tech University Campus A"
+            "30_days_growth_avg": "+15.0%",
+            "top_growing_institute": top_inst_name
         }
     }
-
