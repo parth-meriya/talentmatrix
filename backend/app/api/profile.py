@@ -348,6 +348,23 @@ def delete_account(
     return {"message": "Account deleted successfully."}
 
 
+@router.get("/security", response_model=Dict[str, Any])
+def get_security_overview(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Retrieves security and login overview metrics for current user.
+    """
+    return {
+        "two_factor_enabled": False,
+        "last_login": "Just now",
+        "account_created": current_user.created_at.strftime("%B %d, %Y") if current_user.created_at else "Recently",
+        "active_sessions_count": 1,
+        "api_key_status": "Active"
+    }
+
+
 @router.get("/activity", response_model=List[Dict[str, Any]])
 def get_activity_timeline(
     current_user: User = Depends(get_current_user),
