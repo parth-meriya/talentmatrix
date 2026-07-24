@@ -9,6 +9,8 @@ interface User {
   email: string;
   full_name: string;
   role: string;
+  institute_logo?: string | null;
+  institute_name?: string | null;
 }
 
 interface AuthContextType {
@@ -17,6 +19,7 @@ interface AuthContextType {
   loading: boolean;
   login: (credentials: { email?: string; enrollment_number?: string; password: string }) => Promise<void>;
   logout: () => void;
+  refreshUserData: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -27,6 +30,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
+  const syncProfileData = async () => {
+    try {
+      const p = await api.getProfile();
+      if (p) {
+        setUser((prev) => {
+          if (!prev) return null;
+          const updated: User = {
+            ...prev,
+            full_name: p.full_name || prev.full_name,
+            institute_logo: p.role_details?.institute_logo || prev.institute_logo || null,
+            institute_name: p.role_details?.institute_name || prev.institute_name || null
+          };
+          localStorage.setItem("tm_user", JSON.stringify(updated));
+          return updated;
+        });
+      }
+    } catch (e) {
+      // Ignore network failures on profile sync
+    }
+  };
+
   useEffect(() => {
     const savedToken = localStorage.getItem("tm_token");
     const savedUser = localStorage.getItem("tm_user");
@@ -34,6 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (savedToken && savedUser) {
       setToken(savedToken);
       setUser(JSON.parse(savedUser));
+      syncProfileData();
     }
     setLoading(false);
   }, []);
@@ -44,19 +69,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const response = await api.login(credentials);
       const { access_token, refresh_token, role, user_id, email } = response;
       
-      const userData: User = {
+      let userData: User = {
         id: user_id,
         email: email,
         role: role,
         full_name: role === "student" ? "Student Candidate" : role === "super_admin" ? "Super Admin" : "Institute Admin"
       };
-      
+
       setToken(access_token);
       setUser(userData);
       
       localStorage.setItem("tm_token", access_token);
       localStorage.setItem("tm_refresh_token", refresh_token);
       localStorage.setItem("tm_user", JSON.stringify(userData));
+
+      // Synchronize profile details for campus logo
+      try {
+        const p = await api.getProfile();
+        if (p) {
+          userData = {
+            ...userData,
+            full_name: p.full_name || userData.full_name,
+            institute_logo: p.role_details?.institute_logo || null,
+            institute_name: p.role_details?.institute_name || null
+          };
+          setUser(userData);
+          localStorage.setItem("tm_user", JSON.stringify(userData));
+        }
+      } catch (e) {
+        // Fallback gracefully
+      }
       
       // Role-based routing
       if (role === "student") {
@@ -94,7 +136,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         token,
         loading,
         login,
-        logout
+        logout,
+        refreshUserData: syncProfileData
       }}
     >
       {children}

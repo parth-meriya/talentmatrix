@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
+import { getImageUrl } from "@/services/api";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
@@ -64,12 +65,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       
       {/* Sidebar for Desktop */}
       <aside className="hidden md:flex md:w-64 md:flex-col bg-slate-900 border-r border-slate-800">
-        <div className="flex items-center gap-3 h-16 px-6 border-b border-slate-800">
-          <div className="h-8 w-8 flex items-center justify-center rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-black">
-            TM
-          </div>
-          <span className="text-lg font-bold tracking-tight text-white">
-            TalentMatrix <span className="text-emerald-400 text-xs">AI</span>
+        <div className="flex items-center gap-2.5 h-16 px-5 border-b border-slate-800">
+          <img src="/logo.png" alt="TalentMatrix Logo" className="h-8 w-8 object-contain rounded-xl bg-slate-950 p-1 border border-slate-800 shrink-0 shadow-sm" />
+          {user?.institute_logo && (
+            <img src={getImageUrl(user.institute_logo)} alt="Campus Logo" className="h-7 w-7 object-contain rounded-lg bg-slate-950 p-0.5 border border-slate-800 shrink-0" />
+          )}
+          <span className="text-base font-extrabold tracking-tight text-white truncate">
+            TalentMatrix <span className="text-emerald-400 text-xs font-mono">AI</span>
           </span>
         </div>
 

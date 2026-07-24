@@ -88,6 +88,7 @@ def get_profile(
                 "github_url": student.github_url,
                 "portfolio_url": student.portfolio_url,
                 "institute_name": institute.name if institute else "Partner Institute",
+                "institute_logo": institute.logo_url if institute else None,
                 "department": student.branch or student.course or "Computer Science",
                 "skills": [{"name": s.name, "proficiency": s.proficiency} for s in skills],
                 "projects": [{"title": p.title, "description": p.description} for p in projects]
