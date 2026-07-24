@@ -408,6 +408,15 @@ export const api = {
     return res.data;
   },
 
+  uploadInstituteLogo: async (file: File, instituteId?: number) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("image_type", "logo");
+    if (instituteId) formData.append("institute_id", instituteId.toString());
+    const res = await axiosInstance.patch("profile/avatar", formData);
+    return res.data;
+  },
+
   changePassword: async (data: { current_password: string; new_password: string }) => {
     const res = await axiosInstance.patch("profile/password", data);
     return res.data;
