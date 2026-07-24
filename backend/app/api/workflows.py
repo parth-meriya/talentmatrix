@@ -15,6 +15,7 @@ from app.models.institute import Institute, InstituteAdmin
 from app.models.resume import Resume
 from app.models.workflow import PlacementDrive, PlacementApplication, ResumeReview, VerificationScore
 from app.models.log import ActivityLog, Notification
+from app.models.learning import CareerInsight
 from app.services.verification_engine import calculate_verification_score
 
 router = APIRouter(prefix="/workflows", tags=["Workflows & Interconnected SaaS Operations"])

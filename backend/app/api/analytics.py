@@ -101,6 +101,7 @@ def get_institute_dashboard_analytics(
 
     return {
         "institute_name": admin.institute.name,
+        "institute_code": admin.institute.code or f"INST-{admin.institute.id:03d}",
         "total_students": student_count,
         "total_assessments": assessment_count,
         "average_cgpa": round(avg_cgpa, 2),

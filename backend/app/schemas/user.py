@@ -16,3 +16,15 @@ class TokenResponse(BaseModel):
 
 class TokenRefreshRequest(BaseModel):
     refresh_token: str
+
+class StudentRegisterRequest(BaseModel):
+    full_name: str
+    email: EmailStr
+    password: str
+    enrollment_number: str
+    institute_code: str
+    roll_number: Optional[str] = None
+    branch: Optional[str] = None
+    division: Optional[str] = None
+    passing_year: Optional[int] = None
+    current_cgpa: Optional[float] = 0.0

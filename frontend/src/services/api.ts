@@ -187,6 +187,11 @@ export const api = {
     const res = await axiosInstance.post("auth/login", data);
     return res.data;
   },
+
+  registerStudent: async (data: any) => {
+    const res = await axiosInstance.post("auth/register/student", data);
+    return res.data;
+  },
   
   logout: async (email: string) => {
     const res = await axiosInstance.post(`auth/logout?email=${encodeURIComponent(email)}`);

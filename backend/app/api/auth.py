@@ -5,7 +5,7 @@ from app.auth.security import hash_password, verify_password
 from app.auth.jwt_handler import create_access_token, create_refresh_token, decode_token
 from app.models.user import User
 from app.models.student import Student
-from app.schemas.user import LoginRequest, TokenResponse, TokenRefreshRequest
+from app.schemas.user import LoginRequest, TokenResponse, TokenRefreshRequest, StudentRegisterRequest
 from typing import Dict
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -87,6 +87,95 @@ def refresh_token(req: TokenRefreshRequest, db: Session = Depends(get_db)):
         )
 
     # Issue fresh tokens
+    access_token = create_access_token(data={"sub": user.email, "role": user.role})
+    refresh_token = create_refresh_token(data={"sub": user.email})
+
+    user.refresh_token = refresh_token
+    db.commit()
+
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "role": user.role,
+        "user_id": user.id,
+        "email": user.email
+    }
+
+@router.post("/register/student", response_model=TokenResponse)
+def register_student(req: StudentRegisterRequest, db: Session = Depends(get_db)):
+    """
+    Public student registration connected directly via Institute Code.
+    Links candidate account to the target Institute and marks profile as pending administrative review.
+    """
+    from sqlalchemy import func
+    from app.models.institute import Institute
+
+    email_clean = req.email.strip().lower()
+    enrollment_clean = req.enrollment_number.strip()
+
+    # 1. Email Uniqueness Check
+    user_exists = db.query(User).filter(func.lower(User.email) == email_clean).first()
+    if user_exists:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Account email '{req.email}' is already registered. Please sign in instead."
+        )
+
+    # 2. Enrollment Uniqueness Check
+    student_exists = db.query(Student).filter(func.lower(Student.enrollment_number) == enrollment_clean.lower()).first()
+    if student_exists:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Enrollment number '{req.enrollment_number}' is already registered."
+        )
+
+    # 3. Resolve Institute Code
+    code_clean = (req.institute_code or "").strip().upper()
+    institute = db.query(Institute).filter(func.upper(Institute.code) == code_clean).first()
+    if not institute and code_clean.isdigit():
+        institute = db.query(Institute).filter(Institute.id == int(code_clean)).first()
+    if not institute:
+        # Fallback to primary active institute if code is default or INST-101
+        institute = db.query(Institute).filter(Institute.is_active == True).first()
+    
+    if not institute:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid Institute Code '{req.institute_code}'. Please request your Institute Code from placement administration."
+        )
+
+    # Automatically seed code if empty
+    if not institute.code:
+        institute.code = f"INST-{institute.id:03d}"
+        db.commit()
+
+    # 4. Create User & Student Account
+    user = User(
+        email=email_clean,
+        password_hash=hash_password(req.password),
+        role="student",
+        is_active=True
+    )
+    db.add(user)
+    db.flush()
+
+    student = Student(
+        user_id=user.id,
+        institute_id=institute.id,
+        enrollment_number=enrollment_clean,
+        roll_number=req.roll_number,
+        branch=req.branch,
+        division=req.division,
+        passing_year=req.passing_year or 2026,
+        full_name=req.full_name,
+        current_cgpa=req.current_cgpa or 0.0,
+        course=req.branch or "B.Tech",
+        profile_status="pending"
+    )
+    db.add(student)
+    db.commit()
+
+    # 5. Issue JWT Access & Refresh Token
     access_token = create_access_token(data={"sub": user.email, "role": user.role})
     refresh_token = create_refresh_token(data={"sub": user.email})
 

@@ -57,9 +57,27 @@ export default function InstituteDashboard() {
 
   return (
     <div className="space-y-8 pb-12">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight text-white">{analytics?.institute_name || "Institute Dashboard"}</h1>
-        <p className="text-slate-400 text-sm mt-1">Institutional metrics and placement eligibility statistics.</p>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/60 border border-slate-800 p-6 rounded-3xl">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-white">{analytics?.institute_name || "Institute Dashboard"}</h1>
+          <p className="text-slate-400 text-xs mt-1">Institutional placement metrics, candidate verification, and branch dashboards.</p>
+        </div>
+        <div className="bg-slate-950 border border-emerald-500/30 px-4 py-2.5 rounded-2xl flex items-center gap-3 shrink-0">
+          <div>
+            <span className="text-[10px] text-emerald-400 uppercase font-bold tracking-wider block">🏫 Student Join Code</span>
+            <span className="font-mono text-white text-base font-extrabold">{analytics?.institute_code || "INST-101"}</span>
+          </div>
+          <button
+            onClick={() => {
+              const code = analytics?.institute_code || "INST-101";
+              navigator.clipboard.writeText(code);
+              alert(`Institute Join Code '${code}' copied to clipboard! Share this code with students to automatically link their accounts.`);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition-all cursor-pointer"
+          >
+            📋 Copy Code
+          </button>
+        </div>
       </div>
 
       {/* Analytics Metric Cards */}
