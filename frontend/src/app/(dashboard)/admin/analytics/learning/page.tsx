@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { api } from "@/services/api";
 import { useAuth } from "@/context/AuthContext";
+import WeakSkillClusters from "@/components/WeakSkillClusters";
 
 export default function SuperAdminLearningAnalyticsPage() {
   const { token } = useAuth();
@@ -101,23 +102,27 @@ export default function SuperAdminLearningAnalyticsPage() {
           </div>
         </div>
 
-        {/* Verification Score Growth Trends */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
-          <h2 className="text-xs font-bold text-indigo-400 uppercase tracking-wider">
-            📈 Platform Verification Score Growth
-          </h2>
+        {/* Verification Score Growth Trends & Live Weak Skill Clusters */}
+        <div className="space-y-6">
+          <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+            <h2 className="text-xs font-bold text-indigo-400 uppercase tracking-wider">
+              📈 Platform Verification Score Growth
+            </h2>
 
-          <div className="bg-slate-950 border border-slate-800 p-5 rounded-2xl space-y-3">
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-slate-400">30-Day Verification Score Avg Growth:</span>
-              <strong className="text-emerald-400 font-mono text-sm">{data?.verification_growth?.["30_days_growth_avg"]}</strong>
-            </div>
+            <div className="bg-slate-950 border border-slate-800 p-5 rounded-2xl space-y-3">
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-slate-400">30-Day Verification Score Avg Growth:</span>
+                <strong className="text-emerald-400 font-mono text-sm">{data?.verification_growth?.["30_days_growth_avg"]}</strong>
+              </div>
 
-            <div className="flex justify-between items-center text-xs border-t border-slate-800/80 pt-3">
-              <span className="text-slate-400">Top Growing Campus:</span>
-              <strong className="text-white">{data?.verification_growth?.top_growing_institute}</strong>
+              <div className="flex justify-between items-center text-xs border-t border-slate-800/80 pt-3">
+                <span className="text-slate-400">Top Growing Campus:</span>
+                <strong className="text-white">{data?.verification_growth?.top_growing_institute}</strong>
+              </div>
             </div>
           </div>
+
+          <WeakSkillClusters clusters={data?.weak_skill_clusters} title="⚠️ Platform Weak Skill Clusters" />
         </div>
       </div>
     </div>

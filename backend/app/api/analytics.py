@@ -15,13 +15,37 @@ from collections import Counter
 
 router = APIRouter(prefix="/analytics", tags=["Analytics Module"])
 
+def get_live_weak_skill_clusters(db: Session, student_ids: List[int]) -> List[Dict[str, Any]]:
+    """Helper to compute live weak skill clusters from student career insights."""
+    if not student_ids:
+        return []
+
+    insights = db.query(CareerInsight).filter(CareerInsight.student_id.in_(student_ids)).all()
+    gap_counter = Counter()
+    for ins in insights:
+        if ins.skill_gaps:
+            for gap in ins.skill_gaps:
+                gap_counter[gap] += 1
+
+    weak_skill_clusters = []
+    total_students = len(student_ids)
+    for gap_skill, count in gap_counter.most_common(5):
+        pct = round((count / total_students) * 100)
+        weak_skill_clusters.append({
+            "skill": gap_skill,
+            "affected_students_pct": f"{pct}%",
+            "category": "Core Competency"
+        })
+    return weak_skill_clusters
+
+
 @router.get("/institute")
 def get_institute_dashboard_analytics(
     current_user: User = Depends(RoleChecker(["institute_admin"])),
     db: Session = Depends(get_db)
 ) -> Dict[str, Any]:
     """
-    Returns student metrics, CGPA standing arrays, and assessment summaries.
+    Returns student metrics, CGPA standing arrays, assessment summaries, and weak skill clusters.
     """
     admin = db.query(InstituteAdmin).filter(InstituteAdmin.user_id == current_user.id).first()
     if not admin:
@@ -31,8 +55,10 @@ def get_institute_dashboard_analytics(
         )
         
     institute_id = admin.institute_id
+    students = db.query(Student).filter(Student.institute_id == institute_id).all()
+    student_ids = [s.id for s in students]
     
-    student_count = db.query(Student).filter(Student.institute_id == institute_id).count()
+    student_count = len(students)
     assessment_count = db.query(Assessment).filter(Assessment.institute_id == institute_id).count()
     
     # Calculate average CGPA
@@ -44,6 +70,8 @@ def get_institute_dashboard_analytics(
     cgpa_7 = db.query(Student).filter(Student.institute_id == institute_id, Student.current_cgpa >= 7.0, Student.current_cgpa < 8.0).count()
     cgpa_low = db.query(Student).filter(Student.institute_id == institute_id, Student.current_cgpa < 7.0).count()
     
+    weak_skill_clusters = get_live_weak_skill_clusters(db, student_ids)
+
     return {
         "institute_name": admin.institute.name,
         "total_students": student_count,
@@ -54,7 +82,8 @@ def get_institute_dashboard_analytics(
             "Good (8.0-9.0)": cgpa_8,
             "Average (7.0-8.0)": cgpa_7,
             "Needs Improvement (<7.0)": cgpa_low
-        }
+        },
+        "weak_skill_clusters": weak_skill_clusters
     }
 
 @router.get("/platform")
@@ -69,11 +98,16 @@ def get_platform_dashboard_analytics(
     student_count = db.query(Student).count()
     audit_count = db.query(AuditLog).count()
     
+    all_students = db.query(Student.id).all()
+    all_student_ids = [s[0] for s in all_students]
+    weak_skill_clusters = get_live_weak_skill_clusters(db, all_student_ids)
+
     return {
         "total_institutes": institute_count,
         "total_students": student_count,
         "system_audit_logs": audit_count,
-        "status": "healthy"
+        "status": "healthy",
+        "weak_skill_clusters": weak_skill_clusters
     }
 
 
@@ -134,22 +168,7 @@ def get_institute_skills_analytics(
             "readiness_rate": f"{round(avg_v)}%"
         })
 
-    # Calculate real weak skill clusters from CareerInsight skill_gaps
-    insights = db.query(CareerInsight).filter(CareerInsight.student_id.in_(student_ids)).all()
-    gap_counter = Counter()
-    for ins in insights:
-        if ins.skill_gaps:
-            for gap in ins.skill_gaps:
-                gap_counter[gap] += 1
-
-    weak_skill_clusters = []
-    for gap_skill, count in gap_counter.most_common(5):
-        pct = round((count / len(students)) * 100)
-        weak_skill_clusters.append({
-            "skill": gap_skill,
-            "affected_students_pct": f"{pct}%",
-            "category": "Core Competency"
-        })
+    weak_skill_clusters = get_live_weak_skill_clusters(db, student_ids)
 
     return {
         "institute_id": institute_id,
@@ -197,11 +216,16 @@ def get_admin_learning_analytics(
     top_inst = db.query(Institute).first()
     top_inst_name = top_inst.name if top_inst else "N/A"
 
+    all_students = db.query(Student.id).all()
+    all_student_ids = [s[0] for s in all_students]
+    weak_skill_clusters = get_live_weak_skill_clusters(db, all_student_ids)
+
     return {
         "platform_total_learning_paths": total_paths,
         "platform_completed_learning_paths": completed_paths,
         "total_xp_awarded": xp_sum,
         "popular_skills": popular_skills,
+        "weak_skill_clusters": weak_skill_clusters,
         "verification_growth": {
             "30_days_growth_avg": "+15.0%",
             "top_growing_institute": top_inst_name

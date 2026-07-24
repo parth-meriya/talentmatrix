@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { api } from "@/services/api";
 import { useAuth } from "@/context/AuthContext";
+import WeakSkillClusters from "@/components/WeakSkillClusters";
 
 export default function AdminInstitutesPage() {
   const { token } = useAuth();
@@ -77,7 +78,7 @@ export default function AdminInstitutesPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-12">
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-white">System Tenancies</h1>
@@ -86,14 +87,14 @@ export default function AdminInstitutesPage() {
         {!creating ? (
           <button
             onClick={() => setCreating(true)}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-all"
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-all cursor-pointer"
           >
             🏫 Add Institute
           </button>
         ) : (
           <button
             onClick={() => setCreating(false)}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition-all"
+            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition-all cursor-pointer"
           >
             View Active Tenancies
           </button>
@@ -108,7 +109,7 @@ export default function AdminInstitutesPage() {
         </div>
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-md">
           <span className="text-slate-500 text-xs uppercase font-bold tracking-wider">Total Platform Students</span>
-          <p className="text-2xl font-extrabold text-emerald-400 mt-2">{analytics?.total_students}</p>
+          <p className="text-2xl font-extrabold text-emerald-400 mt-2">{analytics?.total_students || 0}</p>
         </div>
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-md">
           <span className="text-slate-500 text-xs uppercase font-bold tracking-wider">Platform Health</span>
@@ -117,39 +118,47 @@ export default function AdminInstitutesPage() {
       </div>
 
       {!creating ? (
-        /* Tenancies Table */
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-md overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-800 text-slate-500 uppercase font-bold tracking-wider">
-                <th className="py-3 px-4">Campus Name</th>
-                <th className="py-3 px-4">Domain</th>
-                <th className="py-3 px-4">Address</th>
-                <th className="py-3 px-4">Subscription</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800">
-              {institutes.map((inst) => (
-                <tr key={inst.id} className="hover:bg-slate-950/40 text-slate-300 font-medium">
-                  <td className="py-3 px-4 text-white font-bold">{inst.name}</td>
-                  <td className="py-3 px-4 font-mono">{inst.domain}</td>
-                  <td className="py-3 px-4">{inst.address}</td>
-                  <td className="py-3 px-4">
-                    <span className="bg-emerald-500/10 text-emerald-400 text-[10px] uppercase font-bold px-2 py-1 rounded border border-emerald-500/20">
-                      {inst.subscription_status}
-                    </span>
-                  </td>
+        /* Tenancies Table & Live Weak Skill Clusters Grid */
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-md overflow-x-auto">
+            <h2 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Active Campus Tenancies</h2>
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-800 text-slate-500 uppercase font-bold tracking-wider">
+                  <th className="py-3 px-4">Campus Name</th>
+                  <th className="py-3 px-4">Domain</th>
+                  <th className="py-3 px-4">Address</th>
+                  <th className="py-3 px-4">Subscription</th>
                 </tr>
-              ))}
-              {institutes.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="text-center py-8 text-slate-500">
-                    No institutes found. Click 'Add Institute' to register.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                {institutes.map((inst) => (
+                  <tr key={inst.id} className="hover:bg-slate-950/40 text-slate-300 font-medium">
+                    <td className="py-3 px-4 text-white font-bold">{inst.name}</td>
+                    <td className="py-3 px-4 font-mono">{inst.domain}</td>
+                    <td className="py-3 px-4">{inst.address}</td>
+                    <td className="py-3 px-4">
+                      <span className="bg-emerald-500/10 text-emerald-400 text-[10px] uppercase font-bold px-2 py-1 rounded border border-emerald-500/20">
+                        {inst.subscription_status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                {institutes.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="text-center py-8 text-slate-500">
+                      No institutes found. Click 'Add Institute' to register.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Live Weak Skill Clusters Component */}
+          <div>
+            <WeakSkillClusters clusters={analytics?.weak_skill_clusters} title="⚠️ Platform Weak Skill Clusters" />
+          </div>
         </div>
       ) : (
         /* Register Institute Form */
@@ -228,7 +237,7 @@ export default function AdminInstitutesPage() {
 
           <button
             type="submit"
-            className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-bold rounded-lg text-xs tracking-wider uppercase transition-all"
+            className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-bold rounded-lg text-xs tracking-wider uppercase transition-all cursor-pointer"
           >
             Register Tenancy
           </button>
