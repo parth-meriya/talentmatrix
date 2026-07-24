@@ -327,12 +327,42 @@ export default function ManageStudentsPage() {
       )}
 
       {errors.length > 0 && (
-        <div className="bg-red-950/40 border border-red-500/40 text-red-300 p-4 rounded-2xl text-xs space-y-1">
-          <strong className="block mb-1">Notice / Issues:</strong>
-          {errors.slice(0, 5).map((err, i) => (
-            <p key={i}>• {err}</p>
-          ))}
-          {errors.length > 5 && <p className="text-[10px] text-slate-400">And {errors.length - 5} more issues...</p>}
+        <div className="bg-red-950/50 border border-red-500/40 text-red-300 p-5 rounded-3xl text-xs space-y-3 shadow-2xl relative">
+          <div className="flex items-center justify-between border-b border-red-500/20 pb-2">
+            <div className="flex items-center gap-2">
+              <span className="text-base">⚠️</span>
+              <strong className="font-bold text-red-200 text-sm">
+                CSV Import Issues ({errors.length} {errors.length === 1 ? "Notice" : "Notices"})
+              </strong>
+            </div>
+            <button
+              onClick={() => setErrors([])}
+              className="px-3.5 py-1.5 bg-red-900/80 hover:bg-red-800 text-red-100 rounded-xl text-xs font-bold transition-all border border-red-500/40 cursor-pointer flex items-center gap-1.5 shadow-md"
+              title="Cancel / Dismiss Issues"
+            >
+              <span>✕</span>
+              <span>Cancel / Dismiss</span>
+            </button>
+          </div>
+
+          <div className="max-h-60 overflow-y-auto pr-2 space-y-1 text-slate-300 font-mono text-[11px]">
+            {errors.map((err, i) => (
+              <p key={i} className="py-1 border-b border-red-900/30 last:border-0 flex items-start gap-2">
+                <span className="text-red-400 font-bold">•</span>
+                <span>{err}</span>
+              </p>
+            ))}
+          </div>
+
+          <div className="flex justify-between items-center pt-2 border-t border-red-500/20 text-[11px]">
+            <span className="text-slate-400">Fix CSV file headers or duplicate candidate records and re-upload.</span>
+            <button
+              onClick={() => setErrors([])}
+              className="text-red-300 hover:text-white font-bold underline cursor-pointer"
+            >
+              Close & Dismiss
+            </button>
+          </div>
         </div>
       )}
 
