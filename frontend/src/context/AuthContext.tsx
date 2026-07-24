@@ -11,6 +11,7 @@ interface User {
   role: string;
   institute_logo?: string | null;
   institute_name?: string | null;
+  company_name?: string | null;
 }
 
 interface AuthContextType {
@@ -73,7 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         id: user_id,
         email: email,
         role: role,
-        full_name: role === "student" ? "Student Candidate" : role === "super_admin" ? "Super Admin" : "Institute Admin"
+        full_name: role === "student" ? "Student Candidate" : role === "super_admin" ? "Super Admin" : role === "recruiter" ? "Recruiter" : "Institute Admin"
       };
 
       setToken(access_token);
@@ -107,6 +108,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         router.push("/institute");
       } else if (role === "super_admin") {
         router.push("/admin");
+      } else if (role === "recruiter") {
+        router.push("/recruiter");
       } else {
         router.push("/");
       }

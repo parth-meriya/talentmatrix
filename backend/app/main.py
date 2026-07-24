@@ -46,6 +46,7 @@ from app.api.verification import router as verification_router
 from app.api.career_coach import router as coach_router
 from app.api.learning import router as learning_router
 from app.api.gamification import router as gamification_router
+from app.api.company import router as company_router
 
 # Include routers (both with /api/v1 prefix and root fallback)
 app.include_router(auth_router, prefix=settings.API_V1_STR)
@@ -62,6 +63,7 @@ app.include_router(verification_router, prefix=settings.API_V1_STR)
 app.include_router(coach_router, prefix=settings.API_V1_STR)
 app.include_router(learning_router, prefix=settings.API_V1_STR)
 app.include_router(gamification_router, prefix=settings.API_V1_STR)
+app.include_router(company_router, prefix=settings.API_V1_STR)
 
 # Root level routing fallback for non-prefixed requests (hidden from OpenAPI schema to avoid duplicate entries)
 app.include_router(auth_router, include_in_schema=False)
@@ -78,6 +80,7 @@ app.include_router(verification_router, include_in_schema=False)
 app.include_router(coach_router, include_in_schema=False)
 app.include_router(learning_router, include_in_schema=False)
 app.include_router(gamification_router, include_in_schema=False)
+app.include_router(company_router, include_in_schema=False)
 
 @app.get("/")
 def read_root():

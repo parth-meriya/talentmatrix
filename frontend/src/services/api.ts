@@ -622,5 +622,104 @@ export const api = {
   declineOffer: async (appId: number) => {
     const res = await axiosInstance.put(`workflows/placement-applications/${appId}/decline-offer`);
     return res.data;
-  }
+  },
+
+  // ==========================================
+  // Sprint 4: Enterprise Recruiter Portal
+  // ==========================================
+
+  // Recruiter Registration
+  registerRecruiter: async (data: any) => {
+    const res = await axiosInstance.post("auth/register/recruiter", data);
+    return res.data;
+  },
+
+  // Recruiter Dashboard
+  getRecruiterDashboard: async () => {
+    const res = await axiosInstance.get("companies/dashboard");
+    return res.data;
+  },
+
+  // Company Profile
+  getCompanyProfile: async () => {
+    const res = await axiosInstance.get("companies/profile");
+    return res.data;
+  },
+
+  updateCompanyProfile: async (data: any) => {
+    const res = await axiosInstance.put("companies/profile", data);
+    return res.data;
+  },
+
+  // Job Post CRUD
+  createJobPost: async (data: any) => {
+    const res = await axiosInstance.post("companies/jobs", data);
+    return res.data;
+  },
+
+  getCompanyJobs: async () => {
+    const res = await axiosInstance.get("companies/jobs");
+    return res.data;
+  },
+
+  getJobPostDetail: async (jobId: number) => {
+    const res = await axiosInstance.get(`companies/jobs/${jobId}`);
+    return res.data;
+  },
+
+  updateJobPost: async (jobId: number, data: any) => {
+    const res = await axiosInstance.put(`companies/jobs/${jobId}`, data);
+    return res.data;
+  },
+
+  deleteJobPost: async (jobId: number) => {
+    const res = await axiosInstance.delete(`companies/jobs/${jobId}`);
+    return res.data;
+  },
+
+  // Applicant Management
+  getJobApplicants: async (jobId: number) => {
+    const res = await axiosInstance.get(`companies/jobs/${jobId}/applicants`);
+    return res.data;
+  },
+
+  triggerAIRanking: async (jobId: number) => {
+    const res = await axiosInstance.post(`companies/jobs/${jobId}/ai-rank`);
+    return res.data;
+  },
+
+  updateApplicationStage: async (applicationId: number, data: { stage: string; feedback?: string; score?: number; scheduled_at?: string; rejection_reason?: string }) => {
+    const res = await axiosInstance.patch(`companies/applications/${applicationId}/stage`, data);
+    return res.data;
+  },
+
+  // Recruitment Analytics
+  getRecruitmentAnalytics: async () => {
+    const res = await axiosInstance.get("companies/analytics");
+    return res.data;
+  },
+
+  // Student Job Browsing
+  getPublicJobs: async (filters?: { role_type?: string; location?: string }) => {
+    let url = "companies/public/jobs";
+    const params = new URLSearchParams();
+    if (filters?.role_type) params.append("role_type", filters.role_type);
+    if (filters?.location) params.append("location", filters.location);
+    if (params.toString()) url += `?${params.toString()}`;
+    const res = await axiosInstance.get(url);
+    return res.data;
+  },
+
+  applyToJob: async (jobId: number, data?: { cover_letter?: string; resume_id?: number }) => {
+    const res = await axiosInstance.post(`companies/public/jobs/${jobId}/apply`, {
+      job_post_id: jobId,
+      ...(data || {})
+    });
+    return res.data;
+  },
+
+  getMyJobApplications: async () => {
+    const res = await axiosInstance.get("companies/public/my-applications");
+    return res.data;
+  },
 };

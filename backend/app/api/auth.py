@@ -190,6 +190,84 @@ def register_student(req: StudentRegisterRequest, db: Session = Depends(get_db))
         "email": user.email
     }
 
+@router.post("/register/recruiter", response_model=TokenResponse)
+def register_recruiter(req: Dict, db: Session = Depends(get_db)):
+    """
+    Public recruiter registration. Creates a User (role=recruiter), Company, and CompanyUser.
+    """
+    from sqlalchemy import func
+    from app.models.company import Company, CompanyUser
+
+    full_name = req.get("full_name", "").strip()
+    email_clean = req.get("email", "").strip().lower()
+    password = req.get("password", "").strip()
+    company_name = req.get("company_name", "").strip()
+    designation = req.get("designation", "HR Manager").strip()
+    industry = req.get("industry")
+    company_website = req.get("company_website")
+
+    if not full_name or not email_clean or not password or not company_name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Full name, email, password, and company name are required."
+        )
+
+    # Email uniqueness
+    user_exists = db.query(User).filter(func.lower(User.email) == email_clean).first()
+    if user_exists:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Email '{email_clean}' is already registered."
+        )
+
+    # Create or find company
+    company = db.query(Company).filter(func.lower(Company.name) == company_name.lower()).first()
+    if not company:
+        company = Company(
+            name=company_name,
+            industry=industry,
+            website=company_website,
+        )
+        db.add(company)
+        db.flush()
+
+    # Create user
+    user = User(
+        email=email_clean,
+        username=full_name,
+        password_hash=hash_password(password),
+        role="recruiter",
+        is_active=True
+    )
+    db.add(user)
+    db.flush()
+
+    # Create company-user link
+    is_primary = db.query(CompanyUser).filter(CompanyUser.company_id == company.id).count() == 0
+    company_user = CompanyUser(
+        user_id=user.id,
+        company_id=company.id,
+        designation=designation,
+        is_primary_contact=is_primary,
+    )
+    db.add(company_user)
+    db.commit()
+
+    # Issue tokens
+    access_token = create_access_token(data={"sub": user.email, "role": user.role})
+    refresh_token = create_refresh_token(data={"sub": user.email})
+    user.refresh_token = refresh_token
+    db.commit()
+
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "role": user.role,
+        "user_id": user.id,
+        "email": user.email
+    }
+
+
 @router.post("/logout")
 def logout(email: str, db: Session = Depends(get_db)):
     """

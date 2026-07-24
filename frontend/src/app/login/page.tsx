@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/services/api";
 
 export default function LoginPage() {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "recruiter_register">("login");
   const [isStudent, setIsStudent] = useState(true);
   const [identifier, setIdentifier] = useState(""); // Email or Enrollment
   const [password, setPassword] = useState("");
@@ -14,7 +14,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const { login } = useAuth();
 
-  // Registration Form State
+  // Student Registration Form State
   const [regData, setRegData] = useState({
     full_name: "",
     email: "",
@@ -22,6 +22,17 @@ export default function LoginPage() {
     institute_code: "",
     branch: "",
     password: ""
+  });
+
+  // Recruiter Registration Form State
+  const [recruiterData, setRecruiterData] = useState({
+    full_name: "",
+    email: "",
+    password: "",
+    company_name: "",
+    designation: "HR Manager",
+    industry: "",
+    company_website: ""
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -39,6 +50,18 @@ export default function LoginPage() {
           localStorage.setItem("tm_refresh_token", res.refresh_token);
           localStorage.setItem("tm_user", JSON.stringify({ role: res.role, email: res.email, user_id: res.user_id }));
           window.location.href = "/student";
+        }
+        return;
+      }
+
+      if (mode === "recruiter_register") {
+        const res = await api.registerRecruiter(recruiterData);
+        setSuccessMsg("Company registered successfully! Redirecting...");
+        if (typeof window !== "undefined" && res.access_token) {
+          localStorage.setItem("tm_token", res.access_token);
+          localStorage.setItem("tm_refresh_token", res.refresh_token);
+          localStorage.setItem("tm_user", JSON.stringify({ role: res.role, email: res.email, user_id: res.user_id }));
+          window.location.href = "/recruiter";
         }
         return;
       }
@@ -72,7 +95,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* Toggle Login / Register */}
+        {/* Toggle Login / Student Register / Recruiter Register */}
         <div className="flex bg-slate-950 p-1.5 rounded-xl mb-5 border border-slate-800 text-xs font-bold">
           <button
             onClick={() => {
@@ -80,7 +103,7 @@ export default function LoginPage() {
               setError(null);
               setSuccessMsg(null);
             }}
-            className={`flex-1 py-2 rounded-lg transition-all ${
+            className={`flex-1 py-2 rounded-lg transition-all cursor-pointer ${
               mode === "login"
                 ? "bg-slate-800 text-white shadow-md"
                 : "text-slate-400 hover:text-slate-200"
@@ -94,13 +117,27 @@ export default function LoginPage() {
               setError(null);
               setSuccessMsg(null);
             }}
-            className={`flex-1 py-2 rounded-lg transition-all ${
+            className={`flex-1 py-2 rounded-lg transition-all cursor-pointer ${
               mode === "register"
                 ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-md"
                 : "text-slate-400 hover:text-slate-200"
             }`}
           >
-            Student Register (Join Code)
+            Student
+          </button>
+          <button
+            onClick={() => {
+              setMode("recruiter_register");
+              setError(null);
+              setSuccessMsg(null);
+            }}
+            className={`flex-1 py-2 rounded-lg transition-all cursor-pointer ${
+              mode === "recruiter_register"
+                ? "bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-md"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            Recruiter
           </button>
         </div>
 
@@ -179,6 +216,83 @@ export default function LoginPage() {
                   placeholder="••••••••"
                   className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 transition-all placeholder-slate-600"
                 />
+              </div>
+            </>
+          ) : mode === "recruiter_register" ? (
+            /* Recruiter Registration Form */
+            <>
+              <div>
+                <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={recruiterData.full_name}
+                  onChange={(e) => setRecruiterData({ ...recruiterData, full_name: e.target.value })}
+                  placeholder="e.g. Priya Sharma"
+                  className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-blue-500 transition-all placeholder-slate-600"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1">Work Email</label>
+                <input
+                  type="email"
+                  required
+                  value={recruiterData.email}
+                  onChange={(e) => setRecruiterData({ ...recruiterData, email: e.target.value })}
+                  placeholder="e.g. priya@techcorp.com"
+                  className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-blue-500 transition-all placeholder-slate-600"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-blue-400 text-xs font-extrabold uppercase tracking-wider mb-1">🏢 Company Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={recruiterData.company_name}
+                    onChange={(e) => setRecruiterData({ ...recruiterData, company_name: e.target.value })}
+                    placeholder="TechCorp Inc."
+                    className="w-full bg-slate-950 border border-blue-500/50 text-blue-300 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-blue-400 transition-all placeholder-slate-600 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1">Designation</label>
+                  <select
+                    value={recruiterData.designation}
+                    onChange={(e) => setRecruiterData({ ...recruiterData, designation: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-blue-500 transition-all cursor-pointer"
+                  >
+                    <option value="HR Manager">HR Manager</option>
+                    <option value="Technical Recruiter">Technical Recruiter</option>
+                    <option value="Talent Acquisition Lead">Talent Acquisition Lead</option>
+                    <option value="Hiring Manager">Hiring Manager</option>
+                    <option value="CTO">CTO</option>
+                    <option value="CEO">CEO</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1">Industry</label>
+                  <input
+                    type="text"
+                    value={recruiterData.industry}
+                    onChange={(e) => setRecruiterData({ ...recruiterData, industry: e.target.value })}
+                    placeholder="IT / Finance / etc."
+                    className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-blue-500 transition-all placeholder-slate-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1">Password</label>
+                  <input
+                    type="password"
+                    required
+                    value={recruiterData.password}
+                    onChange={(e) => setRecruiterData({ ...recruiterData, password: e.target.value })}
+                    placeholder="••••••••"
+                    className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-blue-500 transition-all placeholder-slate-600"
+                  />
+                </div>
               </div>
             </>
           ) : (
@@ -275,9 +389,13 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-bold rounded-xl shadow-lg hover:shadow-emerald-500/10 transition-all duration-300 flex items-center justify-center text-xs disabled:opacity-50 cursor-pointer"
+            className={`w-full py-3 text-white font-bold rounded-xl shadow-lg transition-all duration-300 flex items-center justify-center text-xs disabled:opacity-50 cursor-pointer ${
+              mode === "recruiter_register"
+                ? "bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-400 hover:to-indigo-400 hover:shadow-blue-500/10"
+                : "bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 hover:shadow-emerald-500/10"
+            }`}
           >
-            {submitting ? "Processing..." : mode === "register" ? "Register & Connect to Institute 🚀" : "Access Dashboard"}
+            {submitting ? "Processing..." : mode === "register" ? "Register & Connect to Institute 🚀" : mode === "recruiter_register" ? "Register Company & Start Hiring 🏢" : "Access Dashboard"}
           </button>
         </form>
       </div>
