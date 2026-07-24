@@ -435,10 +435,10 @@ export default function FacultyAssessmentsPage() {
             <div key={a.id} className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 space-y-4 hover:border-slate-700 transition-all flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 whitespace-nowrap shrink-0 inline-block">
                     {a.category || "Technical"}
                   </span>
-                  <span className="text-xs text-slate-500 font-mono">⏱️ {a.time_limit} mins</span>
+                  <span className="text-xs text-slate-500 font-mono whitespace-nowrap shrink-0">⏱️ {a.time_limit} mins</span>
                 </div>
                 <div>
                   <h3 className="text-md font-bold text-white">{a.title}</h3>

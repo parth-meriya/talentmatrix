@@ -99,7 +99,7 @@ export default function StudentPlacementsPage() {
 
     if (status === "rejected") {
       return (
-        <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-500/10 text-red-400 border border-red-500/30">
+        <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-500/10 text-red-400 border border-red-500/30 whitespace-nowrap inline-block shrink-0">
           Application Not Selected ❌
         </span>
       );
@@ -107,7 +107,7 @@ export default function StudentPlacementsPage() {
 
     if (status === "offer_declined") {
       return (
-        <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/30">
+        <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/30 whitespace-nowrap inline-block shrink-0">
           Offer Declined ⚠️
         </span>
       );
@@ -117,10 +117,10 @@ export default function StudentPlacementsPage() {
     const activeIndex = currentIdx >= 0 ? currentIdx : 0;
 
     return (
-      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full scrollbar-none text-[10px] font-bold">
         {steps.map((step, idx) => (
           <React.Fragment key={step.key}>
-            <span className={`px-2.5 py-1 rounded-full border transition-all ${
+            <span className={`px-2.5 py-1 rounded-full border whitespace-nowrap shrink-0 inline-block transition-all ${
               idx <= activeIndex
                 ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/40"
                 : "bg-slate-950 text-slate-500 border-slate-800"
@@ -128,7 +128,7 @@ export default function StudentPlacementsPage() {
               {step.label}
             </span>
             {idx < steps.length - 1 && (
-              <span className={`text-xs ${idx < activeIndex ? "text-emerald-400" : "text-slate-700"}`}>➔</span>
+              <span className={`text-xs shrink-0 ${idx < activeIndex ? "text-emerald-400" : "text-slate-700"}`}>➔</span>
             )}
           </React.Fragment>
         ))}
