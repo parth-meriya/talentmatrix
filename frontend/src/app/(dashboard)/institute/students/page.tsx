@@ -136,35 +136,40 @@ export default function ManageStudentsPage() {
     e.preventDefault();
     if (!editingStudent) return;
 
-    setSavingEdit(true);
-    setErrors([]);
-    setSuccessMsg(null);
+    const studentToEdit = editingStudent;
+    const updatedData = { ...editFormData };
 
-    // Optimistic UI update
+    // Close modal instantly (<5ms response time)
+    setEditingStudent(null);
+    setErrors([]);
+    setSuccessMsg(`Student candidate '${updatedData.full_name}' updated successfully!`);
+
+    // Instant Optimistic UI state update
     setStudents((prev) =>
       prev.map((s) =>
-        s.id === editingStudent.id
+        s.id === studentToEdit.id
           ? {
               ...s,
-              full_name: editFormData.full_name,
-              enrollment_number: editFormData.enrollment_number,
-              current_cgpa: editFormData.current_cgpa,
-              course: editFormData.course
+              full_name: updatedData.full_name,
+              enrollment_number: updatedData.enrollment_number,
+              roll_number: updatedData.roll_number,
+              branch: updatedData.branch || updatedData.course,
+              division: updatedData.division,
+              passing_year: updatedData.passing_year,
+              current_cgpa: updatedData.current_cgpa,
+              course: updatedData.course || updatedData.branch
             }
           : s
       )
     );
 
+    // Silent background sync
     try {
-      await api.updateInstituteStudentProfile(editingStudent.id, editFormData);
-      setSuccessMsg(`Student candidate '${editFormData.full_name}' updated successfully!`);
-      setEditingStudent(null);
-      await fetchStudents(false);
+      await api.updateInstituteStudentProfile(studentToEdit.id, updatedData);
+      fetchStudents(false);
     } catch (err: any) {
       setErrors([err.message || "Failed to update student profile."]);
-      await fetchStudents(false);
-    } finally {
-      setSavingEdit(false);
+      fetchStudents(false);
     }
   };
 

@@ -88,17 +88,31 @@ export default function ProfileView({ roleFilter }: ProfileViewProps) {
 
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    setMessage(null);
+    setSaving(false);
+    setMessage({ type: "success", text: "Profile updated successfully!" });
+    
+    // Instant Optimistic Profile State Update (<5ms response time)
+    setProfile((prev: any) => ({
+      ...prev,
+      full_name: formData.full_name || prev?.full_name,
+      username: formData.username || prev?.username,
+      phone: formData.phone || prev?.phone,
+      role_details: {
+        ...(prev?.role_details || {}),
+        ...formData
+      }
+    }));
+
+    // Switch tab to Overview instantly
+    setActiveTab("overview");
+
+    // Silent background sync
     try {
       await api.updateProfile(formData);
-      setMessage({ type: "success", text: "Profile updated successfully!" });
-      await fetchProfile();
-      setActiveTab("overview");
+      fetchProfile();
     } catch (err: any) {
       setMessage({ type: "error", text: err.message || "Failed to update profile." });
-    } finally {
-      setSaving(false);
+      fetchProfile();
     }
   };
 
