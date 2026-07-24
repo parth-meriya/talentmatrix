@@ -100,3 +100,223 @@ def get_system_logs(
         "details": l.details,
         "timestamp": l.timestamp.isoformat() if l.timestamp else None
     } for l in logs]
+
+
+# ==========================================
+# COMPANY REGISTRATION CODE MANAGEMENT
+# ==========================================
+
+@router.post("/company-codes/generate")
+def generate_company_code(
+    payload: Dict[str, Any] = None,
+    current_user: User = Depends(RoleChecker(["super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Super Admin generates a one-time company registration code using Gemini AI.
+    """
+    from app.models.company_code import CompanyRegistrationCode
+    from app.services.recruitment_ai_service import generate_ai_company_registration_code
+
+    target_company = payload.get("target_company") if payload else None
+    
+    # Generate code using Gemini AI (with retries for uniqueness)
+    code_str = generate_ai_company_registration_code(target_company)
+    existing = db.query(CompanyRegistrationCode).filter(CompanyRegistrationCode.code == code_str).first()
+    if existing:
+        # Append unique random suffix
+        import secrets
+        code_str = f"{code_str}-{secrets.randbelow(99)}"
+
+    reg_code = CompanyRegistrationCode(
+        code=code_str,
+        target_company_name=target_company,
+        status="active",
+        created_by_admin_id=current_user.id
+    )
+    db.add(reg_code)
+    
+    log = AuditLog(
+        user_id=current_user.id,
+        action="generate_company_code",
+        entity_name="company_registration_codes",
+        details=f"Generated one-time code '{code_str}' for target company '{target_company or 'General'}'"
+    )
+    db.add(log)
+    
+    db.commit()
+    db.refresh(reg_code)
+    
+    return {
+        "message": "Company registration code generated successfully via Gemini AI",
+        "id": reg_code.id,
+        "code": reg_code.code,
+        "target_company_name": reg_code.target_company_name,
+        "status": reg_code.status,
+        "created_at": reg_code.created_at.isoformat() if reg_code.created_at else None
+    }
+
+
+@router.get("/company-codes")
+def list_company_codes(
+    current_user: User = Depends(RoleChecker(["super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Lists all generated company registration codes, their usage status, and pending approval notifications.
+    """
+    from app.models.company_code import CompanyRegistrationCode
+    from app.models.company import Company
+
+    codes = db.query(CompanyRegistrationCode).order_by(CompanyRegistrationCode.created_at.desc()).all()
+    
+    result = []
+    pending_count = 0
+    for c in codes:
+        if c.status == "used":
+            pending_count += 1
+            
+        company_name = None
+        company_logo = None
+        recruiter_email = None
+        
+        if c.used_by_company_id:
+            comp = db.query(Company).filter(Company.id == c.used_by_company_id).first()
+            if comp:
+                company_name = comp.name
+                company_logo = comp.logo_url
+                
+        if c.used_by_user_id:
+            u = db.query(User).filter(User.id == c.used_by_user_id).first()
+            if u:
+                recruiter_email = u.email
+
+        result.append({
+            "id": c.id,
+            "code": c.code,
+            "target_company_name": c.target_company_name,
+            "status": c.status,
+            "used_by_company_id": c.used_by_company_id,
+            "used_by_company_name": company_name,
+            "used_by_company_logo": company_logo,
+            "used_by_user_id": c.used_by_user_id,
+            "used_by_user_email": recruiter_email,
+            "used_at": c.used_at.isoformat() if c.used_at else None,
+            "created_at": c.created_at.isoformat() if c.created_at else None,
+        })
+        
+    return {
+        "codes": result,
+        "pending_approval_count": pending_count,
+        "total_codes": len(codes)
+    }
+
+
+@router.post("/company-codes/{code_id}/approve")
+def approve_company_code(
+    code_id: int,
+    current_user: User = Depends(RoleChecker(["super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Super Admin approves a company registration that used a code.
+    Verifies the Company profile and notifies the recruiter.
+    """
+    from app.models.company_code import CompanyRegistrationCode
+    from app.models.company import Company
+    from app.models.log import Notification
+
+    c = db.query(CompanyRegistrationCode).filter(CompanyRegistrationCode.id == code_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Registration code not found")
+        
+    c.status = "approved"
+    
+    if c.used_by_company_id:
+        comp = db.query(Company).filter(Company.id == c.used_by_company_id).first()
+        if comp:
+            comp.is_verified = True
+            comp.is_active = True
+            
+    if c.used_by_user_id:
+        u = db.query(User).filter(User.id == c.used_by_user_id).first()
+        if u:
+            u.is_active = True
+            # Notify recruiter
+            try:
+                notif = Notification(
+                    user_id=u.id,
+                    title="Company Registration Approved 🎉",
+                    message="Your company profile and recruiter account have been verified and approved by Super Admin. You can now post jobs and access talent."
+                )
+                db.add(notif)
+            except Exception:
+                pass
+                
+    log = AuditLog(
+        user_id=current_user.id,
+        action="approve_company_code",
+        entity_name="company_registration_codes",
+        entity_id=c.id,
+        details=f"Super Admin approved company registration for code '{c.code}'"
+    )
+    db.add(log)
+    
+    db.commit()
+    return {"message": f"Company registration code '{c.code}' successfully APPROVED.", "code_id": c.id}
+
+
+@router.post("/company-codes/{code_id}/reject")
+def reject_company_code(
+    code_id: int,
+    payload: Dict[str, Any] = None,
+    current_user: User = Depends(RoleChecker(["super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Super Admin rejects a company registration that used a code.
+    Deactivates the Company profile and sends rejection feedback.
+    """
+    from app.models.company_code import CompanyRegistrationCode
+    from app.models.company import Company
+    from app.models.log import Notification
+
+    reason = payload.get("reason", "Verification credentials rejected by Super Admin") if payload else "Verification credentials rejected by Super Admin"
+
+    c = db.query(CompanyRegistrationCode).filter(CompanyRegistrationCode.id == code_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Registration code not found")
+        
+    c.status = "rejected"
+    
+    if c.used_by_company_id:
+        comp = db.query(Company).filter(Company.id == c.used_by_company_id).first()
+        if comp:
+            comp.is_verified = False
+            comp.is_active = False
+            
+    if c.used_by_user_id:
+        u = db.query(User).filter(User.id == c.used_by_user_id).first()
+        if u:
+            try:
+                notif = Notification(
+                    user_id=u.id,
+                    title="Company Registration Status",
+                    message=f"Your company registration was not approved: {reason}"
+                )
+                db.add(notif)
+            except Exception:
+                pass
+                
+    log = AuditLog(
+        user_id=current_user.id,
+        action="reject_company_code",
+        entity_name="company_registration_codes",
+        entity_id=c.id,
+        details=f"Super Admin rejected company registration for code '{c.code}'. Reason: {reason}"
+    )
+    db.add(log)
+    
+    db.commit()
+    return {"message": f"Company registration code '{c.code}' set to REJECTED.", "code_id": c.id}
+

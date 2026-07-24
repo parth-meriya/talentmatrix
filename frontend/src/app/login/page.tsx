@@ -30,6 +30,7 @@ export default function LoginPage() {
     email: "",
     password: "",
     company_name: "",
+    company_registration_code: "",
     designation: "HR Manager",
     industry: "",
     company_website: ""
@@ -222,6 +223,20 @@ export default function LoginPage() {
             /* Recruiter Registration Form */
             <>
               <div>
+                <label className="block text-blue-400 text-xs font-extrabold uppercase tracking-wider mb-1">
+                  🔑 One-Time Registration Code (From Super Admin)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={recruiterData.company_registration_code}
+                  onChange={(e) => setRecruiterData({ ...recruiterData, company_registration_code: e.target.value })}
+                  placeholder="e.g. TM-NEXUS-8924"
+                  className="w-full bg-slate-950 border border-blue-500/50 text-blue-300 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-blue-400 transition-all placeholder-slate-600 font-mono font-bold uppercase tracking-wider"
+                />
+              </div>
+
+              <div>
                 <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1">Full Name</label>
                 <input
                   type="text"
@@ -245,7 +260,7 @@ export default function LoginPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-blue-400 text-xs font-extrabold uppercase tracking-wider mb-1">🏢 Company Name</label>
+                  <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1">🏢 Company Name</label>
                   <input
                     type="text"
                     required

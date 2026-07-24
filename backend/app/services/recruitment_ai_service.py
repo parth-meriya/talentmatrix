@@ -326,3 +326,41 @@ def auto_screen_applications(db: Session, job_post_id: int, threshold: float = 6
         "auto_screened": auto_screened,
         "threshold_used": threshold,
     }
+
+
+def generate_ai_company_registration_code(target_company: Optional[str] = None) -> str:
+    """
+    Uses Gemini AI to generate a memorable, unique, professional one-time company registration code.
+    Format: TM-<BRAND_KEYWORD>-<4_DIGIT_NUM> (e.g. TM-NEXUS-8924, TM-APEX-7712)
+    """
+    import random
+    import secrets
+
+    prompt = f"""Generate a single, short, memorable, uppercase registration security code for a high-value enterprise recruiter/company on the TalentMatrix platform.
+Target Company (optional): {target_company or 'General Partner'}
+
+Rules:
+1. Must start with prefix 'TM-'
+2. Followed by a strong, elegant tech word (e.g. NEXUS, APEX, VERTEX, MATRIX, FORGE, VANGUARD, QUANTUM, TITAN, NOVA, PULSE)
+3. Followed by a hyphen and a 4-digit number (e.g., 7892, 4109)
+4. Example output format: TM-NEXUS-8924
+5. Return ONLY the code string. No spaces, no markdown, no quote marks.
+"""
+    try:
+        ai_service = get_ai_service()
+        response = ai_service.generate_text(
+            prompt=prompt,
+            system_instruction="You are a security code generator for enterprise software. Return ONLY the code string."
+        )
+        code = response.strip().upper().replace("`", "").replace("'", "").replace('"', '').strip()
+        if code.startswith("TM-") and len(code) >= 8:
+            return code
+    except Exception as e:
+        logger.warning(f"Gemini AI code generation fallback used: {e}")
+    
+    # Fallback generator if AI service is unavailable
+    words = ["NEXUS", "APEX", "VERTEX", "FORGE", "TITAN", "QUANTUM", "VANGUARD", "PULSE", "VECTOR", "PRIME"]
+    word = random.choice(words)
+    num = secrets.randbelow(9000) + 1000
+    return f"TM-{word}-{num}"
+

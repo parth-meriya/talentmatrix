@@ -6,3 +6,4 @@ from app.models.resume import Resume
 from app.models.assessment import Assessment, Question, Option, Score
 from app.models.log import ActivityLog, AuditLog, Notification, Setting, Subscription
 from app.models.company import Company, CompanyUser, JobPost, JobApplication, HiringPipelineStage, AICandidateMatch
+from app.models.company_code import CompanyRegistrationCode

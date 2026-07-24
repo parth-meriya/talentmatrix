@@ -7,9 +7,17 @@ import WeakSkillClusters from "@/components/WeakSkillClusters";
 
 export default function AdminInstitutesPage() {
   const { token } = useAuth();
+  const [activeTab, setActiveTab] = useState<"institutes" | "company_codes">("institutes");
   const [institutes, setInstitutes] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  // Company Codes State
+  const [companyCodes, setCompanyCodes] = useState<any[]>([]);
+  const [pendingCodeCount, setPendingCodeCount] = useState(0);
+  const [targetCompany, setTargetCompany] = useState("");
+  const [generatingCode, setGeneratingCode] = useState(false);
+  const [latestGenCode, setLatestGenCode] = useState<string | null>(null);
 
   // Form states
   const [creating, setCreating] = useState(false);
@@ -28,10 +36,56 @@ export default function AdminInstitutesPage() {
       const analyticsData = await api.getPlatformAnalytics();
       setInstitutes(instData);
       setAnalytics(analyticsData);
+      await fetchCompanyCodes();
     } catch (err: any) {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchCompanyCodes = async () => {
+    try {
+      const res = await api.getCompanyCodes();
+      setCompanyCodes(res.codes || []);
+      setPendingCodeCount(res.pending_approval_count || 0);
+    } catch (err) {
+      console.error("Failed to load company codes:", err);
+    }
+  };
+
+  const handleGenerateCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGeneratingCode(true);
+    setLatestGenCode(null);
+    try {
+      const res = await api.generateCompanyCode({ target_company: targetCompany });
+      setLatestGenCode(res.code);
+      setTargetCompany("");
+      await fetchCompanyCodes();
+    } catch (err: any) {
+      alert(err.message || "Failed to generate company registration code.");
+    } finally {
+      setGeneratingCode(false);
+    }
+  };
+
+  const handleApproveCode = async (codeId: number) => {
+    try {
+      await api.approveCompanyCode(codeId);
+      await fetchCompanyCodes();
+    } catch (err: any) {
+      alert(err.message || "Approval failed.");
+    }
+  };
+
+  const handleRejectCode = async (codeId: number) => {
+    const reason = prompt("Enter rejection reason for company (optional):");
+    try {
+      await api.rejectCompanyCode(codeId, reason || undefined);
+      await fetchCompanyCodes();
+    } catch (err: any) {
+      alert(err.message || "Rejection failed.");
     }
   };
 
@@ -98,30 +152,61 @@ export default function AdminInstitutesPage() {
     <div className="space-y-8 pb-12">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-white">System Tenancies</h1>
-          <p className="text-slate-400 text-sm mt-1">Register campuses, establish primary institute administrators.</p>
+          <h1 className="text-3xl font-bold tracking-tight text-white">Super Admin Control Center</h1>
+          <p className="text-slate-400 text-sm mt-1">Manage educational tenancies, generate AI recruiter registration codes, and review approval requests.</p>
         </div>
-        {!creating ? (
-          <button
-            onClick={() => setCreating(true)}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-all cursor-pointer"
-          >
-            🏫 Add Institute
-          </button>
-        ) : (
-          <button
-            onClick={() => setCreating(false)}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition-all cursor-pointer"
-          >
-            View Active Tenancies
-          </button>
+        {activeTab === "institutes" && (
+          !creating ? (
+            <button
+              onClick={() => setCreating(true)}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-all cursor-pointer"
+            >
+              🏫 Add Institute
+            </button>
+          ) : (
+            <button
+              onClick={() => setCreating(false)}
+              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition-all cursor-pointer"
+            >
+              View Active Tenancies
+            </button>
+          )
         )}
       </div>
 
-      {/* Mini Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      {/* Main Tab Navigation */}
+      <div className="flex bg-slate-900 p-1.5 rounded-xl border border-slate-800 w-fit text-xs font-bold gap-2">
+        <button
+          onClick={() => setActiveTab("institutes")}
+          className={`px-5 py-2.5 rounded-lg transition-all cursor-pointer flex items-center gap-2 ${
+            activeTab === "institutes"
+              ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md"
+              : "text-slate-400 hover:text-white"
+          }`}
+        >
+          🏫 Campus Tenancies
+        </button>
+        <button
+          onClick={() => setActiveTab("company_codes")}
+          className={`px-5 py-2.5 rounded-lg transition-all cursor-pointer flex items-center gap-2 relative ${
+            activeTab === "company_codes"
+              ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md"
+              : "text-slate-400 hover:text-white"
+          }`}
+        >
+          🔑 Company Registration Codes & Approvals
+          {pendingCodeCount > 0 && (
+            <span className="bg-amber-500 text-slate-950 font-extrabold text-[10px] px-2 py-0.5 rounded-full animate-pulse">
+              {pendingCodeCount} PENDING
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Stats Overview */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-md">
-          <span className="text-slate-500 text-xs uppercase font-bold tracking-wider">Total Campus Tenancies</span>
+          <span className="text-slate-500 text-xs uppercase font-bold tracking-wider">Campus Tenancies</span>
           <p className="text-2xl font-extrabold text-white mt-2">{analytics?.total_institutes || institutes.length}</p>
         </div>
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-md">
@@ -129,12 +214,200 @@ export default function AdminInstitutesPage() {
           <p className="text-2xl font-extrabold text-emerald-400 mt-2">{analytics?.total_students || 0}</p>
         </div>
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-md">
-          <span className="text-slate-500 text-xs uppercase font-bold tracking-wider">Platform Health</span>
-          <p className="text-2xl font-extrabold text-teal-400 mt-2">Active</p>
+          <span className="text-slate-500 text-xs uppercase font-bold tracking-wider">Company Registration Codes</span>
+          <p className="text-2xl font-extrabold text-blue-400 mt-2">{companyCodes.length}</p>
+        </div>
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-md">
+          <span className="text-slate-500 text-xs uppercase font-bold tracking-wider">Pending Approvals</span>
+          <p className={`text-2xl font-extrabold mt-2 ${pendingCodeCount > 0 ? "text-amber-400 animate-pulse" : "text-slate-400"}`}>
+            {pendingCodeCount}
+          </p>
         </div>
       </div>
 
-      {!creating ? (
+      {/* TAB 2: COMPANY REGISTRATION CODES & APPROVALS */}
+      {activeTab === "company_codes" && (
+        <div className="space-y-8">
+          {/* Gemini AI Code Generator Form */}
+          <div className="bg-slate-900 border border-blue-500/30 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+            <div className="absolute -top-12 -right-12 w-48 h-48 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                  ✨ Generate One-Time Company Registration Code
+                  <span className="text-xs bg-blue-500/20 text-blue-300 px-2.5 py-0.5 rounded-full border border-blue-500/30 font-mono">
+                    Gemini AI Powered
+                  </span>
+                </h2>
+                <p className="text-slate-400 text-xs mt-1">
+                  Generate a branded, single-use code for an enterprise company or recruiter to register on TalentMatrix.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleGenerateCode} className="flex flex-col sm:flex-row gap-4 items-end">
+              <div className="flex-1">
+                <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1.5">
+                  Target Company / Partner Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={targetCompany}
+                  onChange={(e) => setTargetCompany(e.target.value)}
+                  placeholder="e.g. Google, Microsoft, TechCorp Ltd."
+                  className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-blue-500 transition-all placeholder-slate-600"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={generatingCode}
+                className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold rounded-xl text-xs shadow-lg transition-all disabled:opacity-50 cursor-pointer flex items-center gap-2 shrink-0"
+              >
+                {generatingCode ? "Generating via Gemini..." : "✨ Generate Code"}
+              </button>
+            </form>
+
+            {latestGenCode && (
+              <div className="mt-5 p-4 bg-blue-500/10 border border-blue-500/40 rounded-xl flex items-center justify-between">
+                <div>
+                  <span className="text-xs text-blue-300 font-semibold uppercase">Generated One-Time Code:</span>
+                  <div className="text-xl font-mono font-extrabold text-blue-400 tracking-wider mt-0.5">
+                    {latestGenCode}
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(latestGenCode);
+                    alert(`Copied '${latestGenCode}' to clipboard!`);
+                  }}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg transition-all cursor-pointer"
+                >
+                  📋 Copy Code
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Registration Codes Table */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+            <div className="flex justify-between items-center mb-5">
+              <div>
+                <h3 className="text-base font-bold text-white">Generated Registration Codes & Approvals</h3>
+                <p className="text-slate-400 text-xs mt-0.5">Review code usage notifications and accept or reject company registrations.</p>
+              </div>
+              {pendingCodeCount > 0 && (
+                <div className="bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs px-3 py-1.5 rounded-xl font-bold flex items-center gap-2">
+                  <span className="w-2 h-2 bg-amber-400 rounded-full animate-ping" />
+                  {pendingCodeCount} Company Registrations Awaiting Super Admin Review
+                </div>
+              )}
+            </div>
+
+            {companyCodes.length === 0 ? (
+              <div className="text-center py-12 text-slate-500 text-sm">
+                No company registration codes generated yet. Click "Generate Code" above to create one.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-800 text-slate-400 uppercase font-bold tracking-wider">
+                      <th className="py-3 px-4">Code</th>
+                      <th className="py-3 px-4">Intended Company</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Used By (Company / Email)</th>
+                      <th className="py-3 px-4">Used At</th>
+                      <th className="py-3 px-4 text-right">Actions / Review</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {companyCodes.map((c) => (
+                      <tr key={c.id} className={`hover:bg-slate-800/40 transition-all ${c.status === 'used' ? 'bg-amber-500/5' : ''}`}>
+                        <td className="py-3.5 px-4 font-mono font-extrabold text-blue-400 tracking-wider">
+                          {c.code}
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-300 font-semibold">
+                          {c.target_company_name || <span className="text-slate-600 font-normal">General</span>}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          {c.status === "active" && (
+                            <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-bold">
+                              ACTIVE (UNUSED)
+                            </span>
+                          )}
+                          {c.status === "used" && (
+                            <span className="px-2.5 py-1 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-full text-[10px] font-extrabold animate-pulse">
+                              🔔 PENDING APPROVAL
+                            </span>
+                          )}
+                          {c.status === "approved" && (
+                            <span className="px-2.5 py-1 bg-emerald-600 text-white rounded-full text-[10px] font-bold">
+                              APPROVED ✓
+                            </span>
+                          )}
+                          {c.status === "rejected" && (
+                            <span className="px-2.5 py-1 bg-rose-500/20 text-rose-300 border border-rose-500/40 rounded-full text-[10px] font-bold">
+                              REJECTED ✕
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          {c.used_by_company_name ? (
+                            <div>
+                              <div className="text-white font-bold">{c.used_by_company_name}</div>
+                              <div className="text-slate-400 text-[11px] font-mono">{c.used_by_user_email}</div>
+                            </div>
+                          ) : (
+                            <span className="text-slate-600">—</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-400">
+                          {c.used_at ? new Date(c.used_at).toLocaleDateString() : "Not used yet"}
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          {c.status === "used" ? (
+                            <div className="flex gap-2 justify-end">
+                              <button
+                                onClick={() => handleApproveCode(c.id)}
+                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg transition-all shadow cursor-pointer"
+                              >
+                                ✓ Accept
+                              </button>
+                              <button
+                                onClick={() => handleRejectCode(c.id)}
+                                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-lg transition-all shadow cursor-pointer"
+                              >
+                                ✕ Reject
+                              </button>
+                            </div>
+                          ) : c.status === "approved" ? (
+                            <span className="text-emerald-400 text-xs font-bold">Verified & Active</span>
+                          ) : c.status === "rejected" ? (
+                            <span className="text-rose-400 text-xs">Access Revoked</span>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(c.code);
+                                alert(`Copied '${c.code}' to clipboard!`);
+                              }}
+                              className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold rounded transition-all cursor-pointer"
+                            >
+                              Copy Code
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 1: CAMPUS TENANCIES */}
+      {activeTab === "institutes" && (!creating ? (
         /* Tenancies Table & Live Weak Skill Clusters Grid */
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-md overflow-x-auto">
@@ -275,7 +548,7 @@ export default function AdminInstitutesPage() {
             Register Tenancy
           </button>
         </form>
-      )}
+      ))}
     </div>
   );
 }

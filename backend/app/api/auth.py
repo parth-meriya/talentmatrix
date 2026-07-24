@@ -193,10 +193,14 @@ def register_student(req: StudentRegisterRequest, db: Session = Depends(get_db))
 @router.post("/register/recruiter", response_model=TokenResponse)
 def register_recruiter(req: Dict, db: Session = Depends(get_db)):
     """
-    Public recruiter registration. Creates a User (role=recruiter), Company, and CompanyUser.
+    Public recruiter registration. Requires a valid active Gemini-generated company registration code.
+    Creates User (role=recruiter), Company (is_verified=False pending approval), and links CompanyUser.
     """
     from sqlalchemy import func
+    from datetime import datetime, timezone
     from app.models.company import Company, CompanyUser
+    from app.models.company_code import CompanyRegistrationCode
+    from app.models.log import Notification
 
     full_name = req.get("full_name", "").strip()
     email_clean = req.get("email", "").strip().lower()
@@ -205,6 +209,7 @@ def register_recruiter(req: Dict, db: Session = Depends(get_db)):
     designation = req.get("designation", "HR Manager").strip()
     industry = req.get("industry")
     company_website = req.get("company_website")
+    code_input = req.get("company_registration_code", "").strip().upper()
 
     if not full_name or not email_clean or not password or not company_name:
         raise HTTPException(
@@ -212,7 +217,24 @@ def register_recruiter(req: Dict, db: Session = Depends(get_db)):
             detail="Full name, email, password, and company name are required."
         )
 
-    # Email uniqueness
+    if not code_input:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="One-Time Company Registration Code is required. Please request a code from Platform Super Admin."
+        )
+
+    # 1. Validate Company Registration Code
+    reg_code = db.query(CompanyRegistrationCode).filter(
+        func.upper(CompanyRegistrationCode.code) == code_input
+    ).first()
+
+    if not reg_code or reg_code.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid or already used registration code '{code_input}'. Please obtain a valid code from Super Admin."
+        )
+
+    # 2. Email uniqueness check
     user_exists = db.query(User).filter(func.lower(User.email) == email_clean).first()
     if user_exists:
         raise HTTPException(
@@ -220,18 +242,20 @@ def register_recruiter(req: Dict, db: Session = Depends(get_db)):
             detail=f"Email '{email_clean}' is already registered."
         )
 
-    # Create or find company
+    # 3. Create Company (Marked as is_verified=False until Super Admin approves code)
     company = db.query(Company).filter(func.lower(Company.name) == company_name.lower()).first()
     if not company:
         company = Company(
             name=company_name,
             industry=industry,
             website=company_website,
+            is_verified=False,  # Requires Super Admin approval
+            is_active=True
         )
         db.add(company)
         db.flush()
 
-    # Create user
+    # 4. Create Recruiter User
     user = User(
         email=email_clean,
         username=full_name,
@@ -242,7 +266,7 @@ def register_recruiter(req: Dict, db: Session = Depends(get_db)):
     db.add(user)
     db.flush()
 
-    # Create company-user link
+    # 5. Create Company-User Relationship
     is_primary = db.query(CompanyUser).filter(CompanyUser.company_id == company.id).count() == 0
     company_user = CompanyUser(
         user_id=user.id,
@@ -251,9 +275,29 @@ def register_recruiter(req: Dict, db: Session = Depends(get_db)):
         is_primary_contact=is_primary,
     )
     db.add(company_user)
+
+    # 6. Mark Registration Code as USED and link records
+    reg_code.status = "used"
+    reg_code.used_by_company_id = company.id
+    reg_code.used_by_user_id = user.id
+    reg_code.used_at = datetime.now(timezone.utc)
+
+    # 7. Send notification to all Super Admins for review/approval
+    super_admins = db.query(User).filter(User.role == "super_admin").all()
+    for admin in super_admins:
+        try:
+            notif = Notification(
+                user_id=admin.id,
+                title="🏢 New Company Registration Code Used",
+                message=f"Company '{company_name}' ({email_clean}) used registration code '{reg_code.code}'. Review and Accept/Reject approval."
+            )
+            db.add(notif)
+        except Exception:
+            pass
+
     db.commit()
 
-    # Issue tokens
+    # 8. Issue JWT Tokens
     access_token = create_access_token(data={"sub": user.email, "role": user.role})
     refresh_token = create_refresh_token(data={"sub": user.email})
     user.refresh_token = refresh_token

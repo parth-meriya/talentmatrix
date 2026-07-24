@@ -722,4 +722,26 @@ export const api = {
     const res = await axiosInstance.get("companies/public/my-applications");
     return res.data;
   },
+
+  // Company Registration Codes (Super Admin)
+  generateCompanyCode: async (data?: { target_company?: string }) => {
+    const res = await axiosInstance.post("admin/company-codes/generate", data || {});
+    return res.data;
+  },
+
+  getCompanyCodes: async () => {
+    const res = await axiosInstance.get("admin/company-codes");
+    return res.data;
+  },
+
+  approveCompanyCode: async (codeId: number) => {
+    const res = await axiosInstance.post(`admin/company-codes/${codeId}/approve`);
+    return res.data;
+  },
+
+  rejectCompanyCode: async (codeId: number, reason?: string) => {
+    const res = await axiosInstance.post(`admin/company-codes/${codeId}/reject`, { reason });
+    return res.data;
+  },
 };
+
