@@ -14,8 +14,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GrowthAudit AI - Business Growth Audit SaaS",
-  description: "AI-powered SaaS platform that audits local business web presence, finds leads, generates code prompts, proposals, and manages CRM pipelines.",
+  title: "TalentMatrix AI - Next-Gen Student Placement & Career Intelligence Platform",
+  description: "AI-Powered Talent Matrix Platform for Institutes, Students, and Recruiters.",
+  icons: {
+    icon: "/logo.png",
+    shortcut: "/favicon.ico",
+    apple: "/logo.png",
+  },
 };
 
 export default function RootLayout({

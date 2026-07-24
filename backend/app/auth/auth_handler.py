@@ -20,10 +20,10 @@ def get_current_user(
     otherwise falls back to custom JWT / Mock login for ease of testing.
     """
     # 1. Create a default user in DB if it's completely empty so developer has a user to log into
-    fallback_user = db.query(User).filter(User.email == "demo@growthaudit.ai").first()
+    fallback_user = db.query(User).filter(User.email == "demo@talentmatrix.ai").first()
     if not fallback_user:
         fallback_user = User(
-            email="demo@growthaudit.ai",
+            email="demo@talentmatrix.ai",
             full_name="Demo Agency",
             role="agency",
             is_active=True
@@ -47,7 +47,7 @@ def get_current_user(
     if token == "mock-admin-token":
         admin_user = db.query(User).filter(User.role == "admin").first()
         if not admin_user:
-            admin_user = User(email="admin@growthaudit.ai", full_name="Admin User", role="admin")
+            admin_user = User(email="admin@talentmatrix.ai", full_name="Admin User", role="admin")
             db.add(admin_user)
             db.commit()
             db.refresh(admin_user)
