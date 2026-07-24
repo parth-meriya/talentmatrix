@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { api } from "@/services/api";
+import { api, getImageUrl } from "@/services/api";
 
 interface ProfileViewProps {
   roleFilter?: "student" | "institute_admin" | "super_admin";
@@ -217,7 +217,7 @@ export default function ProfileView({ roleFilter }: ProfileViewProps) {
         {/* Cover Banner */}
         <div className="h-44 md:h-56 bg-gradient-to-r from-emerald-900/40 via-teal-900/40 to-slate-900 relative">
           {profile?.cover_url ? (
-            <img src={profile.cover_url} alt="Cover Banner" className="w-full h-full object-cover" />
+            <img src={getImageUrl(profile.cover_url)} alt="Cover Banner" className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-emerald-900/30 via-slate-900 to-slate-950" />
           )}
@@ -234,7 +234,7 @@ export default function ProfileView({ roleFilter }: ProfileViewProps) {
             <div className="relative group">
               <div className="h-28 w-28 md:h-36 md:w-36 rounded-3xl bg-slate-800 border-4 border-slate-900 overflow-hidden shadow-2xl flex items-center justify-center text-3xl font-black text-emerald-400">
                 {profile?.avatar_url ? (
-                  <img src={profile.avatar_url} alt={profile.full_name} className="w-full h-full object-cover" />
+                  <img src={getImageUrl(profile.avatar_url)} alt={profile.full_name} className="w-full h-full object-cover" />
                 ) : (
                   profile?.full_name[0]?.toUpperCase()
                 )}
@@ -431,6 +431,29 @@ export default function ProfileView({ roleFilter }: ProfileViewProps) {
                   <h3 className="text-lg font-bold text-white border-b border-slate-800/80 pb-4">
                     🏫 Institute Administration Information
                   </h3>
+
+                  {/* Official Campus Logo Card */}
+                  <div className="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="h-16 w-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center overflow-hidden shrink-0">
+                        {profile?.role_details?.institute_logo ? (
+                          <img src={getImageUrl(profile.role_details.institute_logo)} alt="Institute Logo" className="w-full h-full object-contain p-1" />
+                        ) : (
+                          <span className="text-2xl">🏫</span>
+                        )}
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-white uppercase tracking-wider">Campus Official Logo</h4>
+                        <p className="text-[11px] text-slate-400">Official logo displayed on candidate scorecards & placement portals.</p>
+                      </div>
+                    </div>
+
+                    <label className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer transition-all flex items-center gap-2 shadow-lg shadow-emerald-950/40 whitespace-nowrap">
+                      <span>📷 Upload Logo</span>
+                      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => handleImageUpload(e, "logo")} className="hidden" />
+                    </label>
+                  </div>
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
                     <div>
                       <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Employee ID</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { api } from "@/services/api";
+import { api, getImageUrl } from "@/services/api";
 import { useAuth } from "@/context/AuthContext";
 import WeakSkillClusters from "@/components/WeakSkillClusters";
 
@@ -19,6 +19,7 @@ export default function AdminInstitutesPage() {
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
   const [adminName, setAdminName] = useState("");
+  const [uploadingLogoId, setUploadingLogoId] = useState<number | null>(null);
 
   const fetchData = async () => {
     try {
@@ -31,6 +32,22 @@ export default function AdminInstitutesPage() {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAdminLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>, instId: number) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const file = files[0];
+    
+    setUploadingLogoId(instId);
+    try {
+      await api.uploadInstituteLogo(file, instId);
+      await fetchData();
+    } catch (err: any) {
+      alert(err.message || "Failed to upload campus logo.");
+    } finally {
+      setUploadingLogoId(null);
     }
   };
 
@@ -125,6 +142,7 @@ export default function AdminInstitutesPage() {
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-800 text-slate-500 uppercase font-bold tracking-wider">
+                  <th className="py-3 px-4">Logo</th>
                   <th className="py-3 px-4">Campus Name</th>
                   <th className="py-3 px-4">Domain</th>
                   <th className="py-3 px-4">Address</th>
@@ -134,6 +152,21 @@ export default function AdminInstitutesPage() {
               <tbody className="divide-y divide-slate-800">
                 {institutes.map((inst) => (
                   <tr key={inst.id} className="hover:bg-slate-950/40 text-slate-300 font-medium">
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2">
+                        <div className="h-10 w-10 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center overflow-hidden shrink-0">
+                          {inst.logo_url ? (
+                            <img src={getImageUrl(inst.logo_url)} alt={inst.name} className="w-full h-full object-contain p-0.5" />
+                          ) : (
+                            <span className="text-sm">🏫</span>
+                          )}
+                        </div>
+                        <label className="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded cursor-pointer transition-all">
+                          {uploadingLogoId === inst.id ? "..." : "Edit"}
+                          <input type="file" accept="image/*" onChange={(e) => handleAdminLogoUpload(e, inst.id)} className="hidden" />
+                        </label>
+                      </div>
+                    </td>
                     <td className="py-3 px-4 text-white font-bold">{inst.name}</td>
                     <td className="py-3 px-4 font-mono">{inst.domain}</td>
                     <td className="py-3 px-4">{inst.address}</td>
@@ -146,7 +179,7 @@ export default function AdminInstitutesPage() {
                 ))}
                 {institutes.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="text-center py-8 text-slate-500">
+                    <td colSpan={5} className="text-center py-8 text-slate-500">
                       No institutes found. Click 'Add Institute' to register.
                     </td>
                   </tr>

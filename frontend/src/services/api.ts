@@ -15,6 +15,16 @@ export const axiosInstance = axios.create({
   timeout: 45000,
 });
 
+export const getImageUrl = (url: string | null | undefined): string => {
+  if (!url) return "";
+  if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:")) {
+    return url;
+  }
+  const cleanPath = url.startsWith("/") ? url : `/${url}`;
+  const hostUrl = API_BASE_URL.replace(/\/api\/v1\/?$/, "").replace(/\/+$/, "");
+  return `${hostUrl}${cleanPath}`;
+};
+
 export const getFileUrl = (url: string | null | undefined): string => {
   if (!url) return "#";
   if (url.startsWith("http://") || url.startsWith("https://")) {
