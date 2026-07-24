@@ -268,6 +268,8 @@ def update_student_profile(
     if req.city is not None: student.city = req.city
     if req.linkedin_url is not None: student.linkedin_url = req.linkedin_url
     if req.github_url is not None: student.github_url = req.github_url
+    if req.password and req.password.strip():
+        student.user.password_hash = hash_password(req.password.strip())
 
     if req.department_name:
         dept = db.query(Department).filter(

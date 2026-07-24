@@ -78,3 +78,4 @@ class StudentUpdate(BaseModel):
     city: Optional[str] = None
     linkedin_url: Optional[str] = None
     github_url: Optional[str] = None
+    password: Optional[str] = None

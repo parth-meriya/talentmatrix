@@ -315,7 +315,14 @@ def change_password(
 ):
     """
     Changes user password after validating current password.
+    Students are restricted from changing their own password.
     """
+    if current_user.role == "student":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Students are not permitted to change passwords. Please contact your Institute Placement Cell administrator to request a password reset."
+        )
+
     if not verify_password(req.current_password, current_user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

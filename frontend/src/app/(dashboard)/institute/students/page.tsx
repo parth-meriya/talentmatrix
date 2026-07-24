@@ -50,7 +50,8 @@ export default function ManageStudentsPage() {
     gender: "",
     city: "",
     linkedin_url: "",
-    github_url: ""
+    github_url: "",
+    password: ""
   });
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -754,6 +755,22 @@ export default function ManageStudentsPage() {
                     onChange={(e) => setEditFormData({ ...editFormData, current_cgpa: parseFloat(e.target.value) || 0 })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500 font-mono"
                   />
+                </div>
+
+                <div className="md:col-span-2 bg-slate-950 border border-slate-800 p-4 rounded-2xl space-y-2">
+                  <label className="block font-bold text-amber-300 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                    <span>🔑 Reset Candidate Account Password (Institute Admin Only)</span>
+                  </label>
+                  <input
+                    type="password"
+                    value={editFormData.password}
+                    onChange={(e) => setEditFormData({ ...editFormData, password: e.target.value })}
+                    placeholder="Leave blank to keep existing password, or enter new password..."
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-amber-500 font-mono text-xs"
+                  />
+                  <p className="text-[10px] text-slate-400">
+                    Students cannot change their own passwords. Entering a value here will instantly update this student's login password.
+                  </p>
                 </div>
               </div>
 
