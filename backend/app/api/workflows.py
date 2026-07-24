@@ -98,15 +98,25 @@ def get_pending_student_profiles(
     result = []
     for s in students:
         u = db.query(User).filter(User.id == s.user_id).first()
+        r = db.query(Resume).filter(Resume.student_id == s.id).order_by(Resume.id.desc()).first()
+        insight = db.query(CareerInsight).filter(CareerInsight.student_id == s.id).first()
         result.append({
             "student_id": s.id,
             "user_id": s.user_id,
             "full_name": s.full_name,
             "email": u.email if u else "",
             "enrollment_number": s.enrollment_number,
-            "course": s.course or "B.Tech",
+            "roll_number": s.roll_number or "N/A",
+            "branch": s.branch or s.course or "N/A",
+            "division": s.division or "N/A",
+            "passing_year": s.passing_year or s.graduation_year or "N/A",
+            "course": s.course or s.branch or "B.Tech",
             "current_cgpa": s.current_cgpa,
-            "created_at": s.created_at.strftime("%Y-%m-%d %H:%M")
+            "has_resume": bool(r),
+            "resume_url": r.file_url if r else None,
+            "resume_score": r.parsed_data.get("overall_score", 85) if r and r.parsed_data and isinstance(r.parsed_data, dict) else 80,
+            "ai_recommendations": insight.ai_recommendations if insight and insight.ai_recommendations else ["Complete profile & upload active resume", "Take skill assessments for verification"],
+            "created_at": s.created_at.strftime("%Y-%m-%d %H:%M") if s.created_at else "Recently"
         })
     return result
 
