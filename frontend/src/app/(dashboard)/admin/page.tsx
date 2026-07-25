@@ -125,6 +125,7 @@ export default function AdminInstitutesPage() {
       setInstitutes(instData);
       setAnalytics(analyticsData);
       await fetchCompanyCodes();
+      await handleSearchStudents(undefined, "", "");
     } catch (err: any) {
       console.error(err);
     } finally {
