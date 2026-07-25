@@ -28,6 +28,7 @@ class GenerateFromResumeRequest(BaseModel):
     custom_prompt: Optional[str] = None
     student_id: Optional[int] = None
     resume_id: Optional[int] = None
+    num_questions: Optional[int] = None
 
 
 @router.post("/generate-from-resume", response_model=Dict[str, Any])
@@ -59,10 +60,12 @@ def generate_assessment_from_candidate_resume(
         extracted_text = f"Resume Title: {resume_record.file_name}. Candidate parsed skills: {', '.join(skills_list)}"
 
     custom_prompt_text = req.custom_prompt if req else None
+    num_q = req.num_questions if req else None
     generated_result = ai_assessment_generator.generate_from_resume_text(
         resume_text=extracted_text,
         skills_list=skills_list,
-        custom_prompt=custom_prompt_text
+        custom_prompt=custom_prompt_text,
+        num_questions=num_q
     )
     return generated_result
 
@@ -85,7 +88,7 @@ def generate_practice_assessment(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found.")
 
     prompt_str = f"{req.topic} with {req.num_questions or 5} questions"
-    generated = ai_assessment_generator.generate_from_resume_text(custom_prompt=prompt_str)
+    generated = ai_assessment_generator.generate_from_resume_text(custom_prompt=prompt_str, num_questions=req.num_questions)
 
     assessment = Assessment(
         institute_id=student.institute_id,

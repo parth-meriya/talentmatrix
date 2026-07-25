@@ -30,6 +30,7 @@ export default function FacultyAssessmentsPage() {
   // Gemini AI Prompting & Selection States
   const [customPrompt, setCustomPrompt] = useState("");
   const [selectedStudentForAI, setSelectedStudentForAI] = useState<string>("");
+  const [aiNumQuestions, setAiNumQuestions] = useState<number>(10);
 
   // Creation States
   const [creating, setCreating] = useState(false);
@@ -70,7 +71,8 @@ export default function FacultyAssessmentsPage() {
       const studentIdNum = selectedStudentForAI ? parseInt(selectedStudentForAI) : undefined;
       const generated = await api.generateAssessmentFromResume({
         custom_prompt: customPrompt,
-        student_id: studentIdNum
+        student_id: studentIdNum,
+        num_questions: aiNumQuestions
       });
 
       setTitle(generated.suggested_title || "AI Placement Assessment");
@@ -237,13 +239,24 @@ export default function FacultyAssessmentsPage() {
         </div>
         <p className="text-xs text-slate-400">Generate structured test questions from custom prompt topics or directly from a candidate student resume.</p>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <input
             type="text"
             value={customPrompt}
             onChange={(e) => setCustomPrompt(e.target.value)}
-            placeholder="Prompt e.g., 'Aptitude & Logical Reasoning (10 Questions)'"
+            placeholder="Prompt e.g., 'Aptitude & System Design'"
             className="md:col-span-2 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+          />
+
+          <input
+            type="number"
+            min={1}
+            max={50}
+            value={aiNumQuestions}
+            onChange={(e) => setAiNumQuestions(Math.max(1, parseInt(e.target.value) || 1))}
+            placeholder="Questions (e.g. 7, 12, 25)"
+            className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 font-mono"
+            title="Question Quantity (Enter any number)"
           />
 
           <select
@@ -251,7 +264,7 @@ export default function FacultyAssessmentsPage() {
             onChange={(e) => setSelectedStudentForAI(e.target.value)}
             className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 cursor-pointer"
           >
-            <option value="">🎯 All Eligible Candidates</option>
+            <option value="">🎯 All Candidates</option>
             {students.map((st) => (
               <option key={st.id} value={st.id}>
                 👤 {st.full_name} ({st.enrollment_number})

@@ -28,7 +28,7 @@ class GeneratedAssessmentSchema(BaseModel):
 def extract_requested_question_count(text: Optional[str]) -> int:
     """
     Extracts numerical question count from user prompt (e.g. '15 questions', '10 qution', '20 MCQs').
-    Defaults to 5 if unspecified or outside 1-30 range.
+    Defaults to 5 if unspecified or outside 1-50 range.
     """
     if not text:
         return 5
@@ -36,7 +36,7 @@ def extract_requested_question_count(text: Optional[str]) -> int:
     match = re.search(r'(\d+)\s*(?:q|qns|question|questions|qution|qutions|items|mcq|mcqs)?', text, re.IGNORECASE)
     if match:
         val = int(match.group(1))
-        if 1 <= val <= 30:
+        if 1 <= val <= 50:
             return val
     return 5
 
@@ -46,14 +46,18 @@ class AIAssessmentGeneratorService:
         self,
         resume_text: str = "",
         skills_list: List[str] = None,
-        custom_prompt: Optional[str] = None
+        custom_prompt: Optional[str] = None,
+        num_questions: Optional[int] = None
     ) -> Dict[str, Any]:
         """
         Uses Gemini AI to construct tailored multiple choice placement test questions with options and answer keys
         using a custom topic prompt, a candidate resume, or a combination of both.
-        Dynamically adjusts question count based on user prompt (e.g. 15 questions).
+        Dynamically adjusts question count based on user prompt or direct num_questions argument (e.g. 7, 12, 25).
         """
-        num_questions = extract_requested_question_count(custom_prompt)
+        if num_questions and 1 <= num_questions <= 50:
+            num_questions_count = num_questions
+        else:
+            num_questions_count = extract_requested_question_count(custom_prompt)
         skills_str = ", ".join(skills_list) if skills_list else ""
         
         prompt_parts = []
@@ -71,12 +75,12 @@ class AIAssessmentGeneratorService:
         prompt = (
             f"Generate a customized technical or placement assessment based on the following input parameters:\n\n"
             f"{combined_context}\n\n"
-            f"Task: Generate a customized test with EXACTLY {num_questions} high-quality multiple choice questions (MCQs) "
+            f"Task: Generate a customized test with EXACTLY {num_questions_count} high-quality multiple choice questions (MCQs) "
             f"evaluating these topics. Each question MUST have exactly 4 options with exactly 1 marked as correct (`is_correct: true`)."
         )
         system_instruction = (
             f"You are an expert computer science examiner and aptitude test creator. "
-            f"Generate exactly {num_questions} rigorous, accurate multiple choice assessment questions tailored to the requested topic or candidate resume."
+            f"Generate exactly {num_questions_count} rigorous, accurate multiple choice assessment questions tailored to the requested topic or candidate resume."
         )
 
         try:

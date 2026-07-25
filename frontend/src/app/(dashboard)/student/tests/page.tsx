@@ -364,17 +364,18 @@ export default function TestsPage() {
 
               <div>
                 <label className="block text-slate-300 text-xs font-bold uppercase tracking-wider mb-2">
-                  Questions Quantity
+                  Question Quantity (Enter Any Count)
                 </label>
-                <select
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  required
                   value={practiceNumQ}
-                  onChange={(e) => setPracticeNumQ(parseInt(e.target.value))}
-                  className="w-full bg-slate-950 border border-purple-500/30 text-slate-100 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-purple-400"
-                >
-                  <option value={5}>5 Questions (Quick Quiz)</option>
-                  <option value={10}>10 Questions (Standard Practice)</option>
-                  <option value={15}>15 Questions (Full Mock Run)</option>
-                </select>
+                  onChange={(e) => setPracticeNumQ(Math.max(1, parseInt(e.target.value) || 1))}
+                  placeholder="Enter quantity (e.g., 7, 12, 25)"
+                  className="w-full bg-slate-950 border border-purple-500/30 text-slate-100 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-purple-400 font-mono"
+                />
               </div>
             </div>
 
