@@ -58,10 +58,7 @@ export default function RecruitmentCalendarPage() {
       {/* Top Header */}
       <div className="bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <span className="text-[10px] uppercase font-bold text-indigo-400 tracking-widest bg-indigo-500/10 px-3 py-1 rounded-full border border-indigo-500/20">
-            MODULE 26 • COMPANY CALENDAR
-          </span>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight mt-2">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
             📅 Enterprise Recruitment Calendar
           </h1>
           <p className="text-xs text-slate-400 mt-1">Schedule Technical Interviews, Campus Drives, Offer Expiries & Recruitment Events. Google & MS Calendar export ready.</p>

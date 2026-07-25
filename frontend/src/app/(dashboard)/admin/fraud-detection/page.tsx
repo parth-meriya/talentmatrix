@@ -39,10 +39,7 @@ export default function AIFraudDetectionPage() {
       {/* Top Header */}
       <div className="bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl flex items-center justify-between">
         <div>
-          <span className="text-[10px] uppercase font-bold text-rose-400 tracking-widest bg-rose-500/10 px-3 py-1 rounded-full border border-rose-500/20">
-            MODULE 29 • AI FRAUD DETECTION
-          </span>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight mt-2">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
             🛡️ AI Fraud & Security Risk Console
           </h1>
           <p className="text-xs text-slate-400 mt-1">Automated scanning of duplicate resumes, fake certificates, copied Github projects, skill mismatches & cheating signals.</p>

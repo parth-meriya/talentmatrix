@@ -48,10 +48,7 @@ export default function AIRecruiterAssistantPage() {
       {/* Top Header */}
       <div className="bg-gradient-to-r from-purple-950/40 via-indigo-950/30 to-slate-900 border border-purple-500/30 p-6 md:p-8 rounded-3xl flex items-center justify-between">
         <div>
-          <span className="text-[10px] uppercase font-bold text-purple-400 tracking-widest bg-purple-500/10 px-3 py-1 rounded-full border border-purple-500/20">
-            MODULE 20 • AI RECRUITER ASSISTANT
-          </span>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight mt-2">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
             🤖 Executive AI Recruiter Copilot
           </h1>
           <p className="text-xs text-slate-400 mt-1">Deep context engine querying candidate scores, resumes, verification status & interview feedback.</p>

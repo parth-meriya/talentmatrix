@@ -52,10 +52,7 @@ export default function CompanyDocumentsPage() {
       {/* Top Header */}
       <div className="bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <span className="text-[10px] uppercase font-bold text-amber-400 tracking-widest bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">
-            MODULE 23 • COMPANY DOCUMENT CENTER
-          </span>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight mt-2">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
             📁 Secure Enterprise Recruitment Document Repository
           </h1>
           <p className="text-xs text-slate-400 mt-1">Manage Offer Templates, Hiring Policies, Internship Letters, NDAs, Training Docs & JD Templates securely.</p>

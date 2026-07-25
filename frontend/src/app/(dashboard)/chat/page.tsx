@@ -60,10 +60,7 @@ export default function RealTimeChatPage() {
       {/* Header */}
       <div className="bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl flex items-center justify-between">
         <div>
-          <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-widest bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
-            MODULE 27 • REAL-TIME CHAT
-          </span>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight mt-2">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
             💬 Enterprise Real-Time Messaging Console
           </h1>
           <p className="text-xs text-slate-400 mt-1">Direct messaging between Recruiters ↔ Students ↔ Institutes with read receipts, attachments & resume sharing.</p>

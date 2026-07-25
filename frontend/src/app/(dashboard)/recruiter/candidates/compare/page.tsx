@@ -59,10 +59,7 @@ export default function CandidateComparisonPage() {
       {/* Top Header */}
       <div className="bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <span className="text-[10px] uppercase font-bold text-cyan-400 tracking-widest bg-cyan-500/10 px-3 py-1 rounded-full border border-cyan-500/20">
-            MODULE 21 • AI CANDIDATE COMPARISON
-          </span>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight mt-2">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
             ⚖️ Side-by-Side Candidate Evaluation & Best Fit AI Scoring
           </h1>
           <p className="text-xs text-slate-400 mt-1">Multi-vector side-by-side comparison across ATS resume score, verification standing, projects, certificates & placement readiness.</p>

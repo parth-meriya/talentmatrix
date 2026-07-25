@@ -37,10 +37,7 @@ export default function RecruiterAIDashboardPage() {
       {/* Top Header */}
       <div className="bg-slate-900/60 border border-slate-800 p-6 md:p-8 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <span className="text-[10px] uppercase font-bold text-teal-400 tracking-widest bg-teal-500/10 px-3 py-1 rounded-full border border-teal-500/20">
-            MODULE 19 • COMPANY AI DASHBOARD
-          </span>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight mt-2">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
             🤖 AI Hiring Intelligence Console: {data.company_name}
           </h1>
           <p className="text-xs text-slate-400 mt-1">Real-time candidate quality scores, pipeline health, department benchmarks & predictive placement forecasts.</p>
