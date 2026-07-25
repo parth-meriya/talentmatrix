@@ -23,6 +23,7 @@ class StudentRegisterRequest(BaseModel):
     password: str
     enrollment_number: str
     institute_code: str
+    phone_number: Optional[str] = None
     roll_number: Optional[str] = None
     branch: Optional[str] = None
     division: Optional[str] = None

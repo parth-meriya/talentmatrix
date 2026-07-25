@@ -24,6 +24,8 @@ def get_student_profile(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Student profile record not found."
         )
+    # Dynamically inject account email from User relation
+    student.email = current_user.email
     return student
 
 @router.put("/profile", response_model=StudentOut)
@@ -33,8 +35,10 @@ def update_student_profile(
     db: Session = Depends(get_db)
 ):
     """
-    Updates the student profile fields.
+    Updates the student profile fields including Mobile Number and Email Address.
     """
+    from sqlalchemy import func
+
     student = db.query(Student).filter(Student.user_id == current_user.id).first()
     if not student:
         raise HTTPException(
@@ -42,6 +46,24 @@ def update_student_profile(
             detail="Student profile record not found."
         )
     
+    # 1. Update Email if provided
+    if update_data.email and update_data.email.strip().lower() != current_user.email.lower():
+        new_email = update_data.email.strip().lower()
+        email_exists = db.query(User).filter(
+            func.lower(User.email) == new_email,
+            User.id != current_user.id
+        ).first()
+        if email_exists:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Email address '{update_data.email}' is already taken by another account."
+            )
+        current_user.email = new_email
+
+    # 2. Update Phone Number if provided
+    if update_data.phone_number is not None:
+        student.phone_number = update_data.phone_number.strip() if update_data.phone_number else None
+
     if update_data.full_name is not None:
         student.full_name = update_data.full_name
     if update_data.enrollment_number is not None:
@@ -62,9 +84,22 @@ def update_student_profile(
         student.course = update_data.course
     if update_data.graduation_year is not None:
         student.graduation_year = update_data.graduation_year
+    if update_data.dob is not None:
+        student.dob = update_data.dob
+    if update_data.gender is not None:
+        student.gender = update_data.gender
+    if update_data.address is not None:
+        student.address = update_data.address
+    if update_data.city is not None:
+        student.city = update_data.city
+    if update_data.linkedin_url is not None:
+        student.linkedin_url = update_data.linkedin_url
+    if update_data.github_url is not None:
+        student.github_url = update_data.github_url
         
     db.commit()
     db.refresh(student)
+    student.email = current_user.email
     return student
 
 @router.get("/recommendations")

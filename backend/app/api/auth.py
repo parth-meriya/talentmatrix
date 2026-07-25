@@ -177,6 +177,7 @@ def register_student(req: StudentRegisterRequest, db: Session = Depends(get_db))
         institute_id=institute.id,
         enrollment_number=enrollment_clean,
         roll_number=req.roll_number,
+        phone_number=req.phone_number,
         branch=req.branch,
         division=req.division,
         passing_year=req.passing_year or 2026,

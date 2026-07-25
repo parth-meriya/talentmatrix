@@ -24,6 +24,7 @@ export default function ManageStudentsPage() {
   // Single Student Registration Form States
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
   const [enrollmentNumber, setEnrollmentNumber] = useState("");
   const [rollNumber, setRollNumber] = useState("");
@@ -37,6 +38,8 @@ export default function ManageStudentsPage() {
   const [showPasswordInput, setShowPasswordInput] = useState(false);
   const [editFormData, setEditFormData] = useState({
     full_name: "",
+    email: "",
+    phone_number: "",
     enrollment_number: "",
     roll_number: "",
     branch: "",
@@ -83,6 +86,7 @@ export default function ManageStudentsPage() {
       const payload = {
         full_name: fullName,
         email,
+        phone_number: phoneNumber,
         password,
         enrollment_number: enrollmentNumber,
         roll_number: rollNumber,
@@ -97,6 +101,7 @@ export default function ManageStudentsPage() {
       
       setFullName("");
       setEmail("");
+      setPhoneNumber("");
       setPassword("");
       setEnrollmentNumber("");
       setRollNumber("");
@@ -116,6 +121,8 @@ export default function ManageStudentsPage() {
     setEditingStudent(student);
     setEditFormData({
       full_name: student.full_name || "",
+      email: student.email || "",
+      phone_number: student.phone_number || "",
       enrollment_number: student.enrollment_number || "",
       roll_number: student.roll_number || "",
       branch: student.branch || student.course || "",
@@ -417,6 +424,17 @@ export default function ManageStudentsPage() {
             </div>
 
             <div>
+              <label className="block text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">📱 Mobile / Phone Number</label>
+              <input
+                type="tel"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                placeholder="e.g. +91 9876543210"
+                className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-emerald-500 font-mono"
+              />
+            </div>
+
+            <div>
               <label className="block text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">Initial Password</label>
               <input
                 type="password"
@@ -689,6 +707,28 @@ export default function ManageStudentsPage() {
                     value={editFormData.full_name}
                     onChange={(e) => setEditFormData({ ...editFormData, full_name: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Account Email *</label>
+                  <input
+                    type="email"
+                    required
+                    value={editFormData.email}
+                    onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">📱 Mobile / Phone Number</label>
+                  <input
+                    type="tel"
+                    value={editFormData.phone_number}
+                    onChange={(e) => setEditFormData({ ...editFormData, phone_number: e.target.value })}
+                    placeholder="e.g. +91 9876543210"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 

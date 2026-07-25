@@ -78,6 +78,7 @@ def create_single_student(
         institute_id=admin.institute_id,
         enrollment_number=req.enrollment_number,
         roll_number=req.roll_number,
+        phone_number=req.phone_number,
         branch=req.branch,
         division=req.division,
         passing_year=req.passing_year or req.graduation_year,
@@ -130,6 +131,7 @@ async def import_students_csv(
         roll_number = row.get("roll_number") or row.get("roll_no") or row.get("roll")
         branch = row.get("branch") or row.get("department") or row.get("course")
         division = row.get("division") or row.get("div")
+        phone_number = row.get("phone_number") or row.get("mobile_number") or row.get("mobile") or row.get("phone") or row.get("mo_number") or row.get("contact")
         passing_year_str = row.get("passing_year") or row.get("graduation_year") or row.get("year")
         full_name = row.get("full_name") or row.get("name")
         cgpa_str = row.get("cgpa", "0.0")
@@ -181,6 +183,7 @@ async def import_students_csv(
             institute_id=admin.institute_id,
             enrollment_number=enrollment_number,
             roll_number=roll_number,
+            phone_number=phone_number,
             branch=branch,
             division=division,
             passing_year=passing_year,

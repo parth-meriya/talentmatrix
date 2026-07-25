@@ -18,6 +18,7 @@ export default function LoginPage() {
   const [regData, setRegData] = useState({
     full_name: "",
     email: "",
+    phone_number: "",
     enrollment_number: "",
     institute_code: "",
     branch: "",
@@ -338,6 +339,19 @@ export default function LoginPage() {
                   onChange={(e) => setRegData({ ...regData, email: e.target.value })}
                   placeholder="e.g. aarav@student.edu"
                   className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-emerald-500 transition-all placeholder-slate-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1">
+                  📱 Mobile / Phone Number
+                </label>
+                <input
+                  type="tel"
+                  value={regData.phone_number}
+                  onChange={(e) => setRegData({ ...regData, phone_number: e.target.value })}
+                  placeholder="e.g. +91 9876543210"
+                  className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-emerald-500 transition-all placeholder-slate-600 font-mono"
                 />
               </div>
 

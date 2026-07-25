@@ -45,7 +45,9 @@ export default function ProfileView({ roleFilter }: ProfileViewProps) {
       setFormData({
         full_name: res.full_name || "",
         username: res.username || "",
-        phone: res.phone || "",
+        email: res.email || "",
+        phone: res.phone || res.role_details?.phone_number || "",
+        phone_number: res.phone || res.role_details?.phone_number || "",
         dob: res.role_details?.dob || "",
         gender: res.role_details?.gender || "",
         address: res.role_details?.address || "",
@@ -639,12 +641,23 @@ export default function ProfileView({ roleFilter }: ProfileViewProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Mobile Phone</label>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Account Email</label>
                 <input
-                  type="text"
-                  value={formData.phone || ""}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  type="email"
+                  value={formData.email || ""}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">📱 Mobile / Phone Number</label>
+                <input
+                  type="tel"
+                  value={formData.phone || formData.phone_number || ""}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value, phone_number: e.target.value })}
+                  placeholder="e.g. +91 9876543210"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
                 />
               </div>
 

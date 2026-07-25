@@ -34,10 +34,19 @@ class StudentOut(BaseModel):
     division: Optional[str] = None
     passing_year: Optional[int] = None
     full_name: str
+    email: Optional[str] = None
+    phone_number: Optional[str] = None
     current_cgpa: float
     course: Optional[str] = None
     semester: Optional[str] = None
     graduation_year: Optional[int] = None
+    dob: Optional[str] = None
+    gender: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    github_url: Optional[str] = None
+    profile_status: Optional[str] = "pending"
     created_at: datetime
     skills: List[SkillOut] = []
     projects: List[ProjectOut] = []
@@ -49,6 +58,7 @@ class StudentCreate(BaseModel):
     email: EmailStr
     password: str
     enrollment_number: str
+    phone_number: Optional[str] = None
     roll_number: Optional[str] = None
     branch: Optional[str] = None
     division: Optional[str] = None
@@ -61,6 +71,8 @@ class StudentCreate(BaseModel):
 
 class StudentUpdate(BaseModel):
     full_name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    phone_number: Optional[str] = None
     enrollment_number: Optional[str] = None
     roll_number: Optional[str] = None
     branch: Optional[str] = None
@@ -79,3 +91,4 @@ class StudentUpdate(BaseModel):
     linkedin_url: Optional[str] = None
     github_url: Optional[str] = None
     password: Optional[str] = None
+

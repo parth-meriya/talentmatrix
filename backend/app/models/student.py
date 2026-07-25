@@ -33,6 +33,7 @@ class Student(Base):
     
     dob = Column(String, nullable=True)
     gender = Column(String, nullable=True)
+    phone_number = Column(String, nullable=True, index=True)
     address = Column(String, nullable=True)
     city = Column(String, nullable=True)
     state = Column(String, nullable=True)
