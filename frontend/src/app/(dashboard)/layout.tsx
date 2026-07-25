@@ -52,7 +52,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Setup dynamic side navigation items based on User Role
   let navItems: { name: string; href: string; icon: string }[] = [];
 
+  let profileHref = "/student/profile";
   if (user.role === "student") {
+    profileHref = "/student/profile";
     navItems = [
       { name: "My Overview", href: "/student", icon: "📊" },
       { name: "🤖 AI Career Coach", href: "/student/coach", icon: "🤖" },
@@ -61,10 +63,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       { name: "Placement Drives", href: "/student/placements", icon: "💼" },
       { name: "🏢 Job Opportunities", href: "/student/jobs", icon: "🏢" },
       { name: "Resume Analyzer", href: "/student/resume", icon: "📄" },
-      { name: "Practice Tests", href: "/student/tests", icon: "📝" },
-      { name: "Profile & Settings", href: "/student/profile", icon: "👤" }
+      { name: "Practice Tests", href: "/student/tests", icon: "📝" }
     ];
   } else if (user.role === "institute_admin") {
+    profileHref = "/institute/profile";
     navItems = [
       { name: "Institute Overview", href: "/institute", icon: "📊" },
       { name: "📊 Skill Analytics", href: "/institute/analytics/skills", icon: "📊" },
@@ -72,24 +74,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       { name: "Pending Profiles", href: "/institute/students/pending", icon: "🕒" },
       { name: "Resume Reviews", href: "/institute/resumes", icon: "📄" },
       { name: "Manage Students", href: "/institute/students", icon: "👥" },
-      { name: "Assessments", href: "/institute/assessments", icon: "⚙️" },
-      { name: "Profile & Settings", href: "/institute/profile", icon: "👤" }
+      { name: "Assessments", href: "/institute/assessments", icon: "⚙️" }
     ];
   } else if (user.role === "super_admin") {
+    profileHref = "/admin/profile";
     navItems = [
       { name: "Manage Institutes", href: "/admin", icon: "🏫" },
       { name: "⚡ Learning Analytics", href: "/admin/analytics/learning", icon: "⚡" },
-      { name: "Profile & Settings", href: "/admin/profile", icon: "👤" },
       { name: "Audit Logs", href: "/admin/logs", icon: "📋" }
     ];
   } else if (user.role === "recruiter") {
+    profileHref = "/recruiter/profile";
     navItems = [
       { name: "Recruiter Dashboard", href: "/recruiter", icon: "📊" },
       { name: "💼 Job Posts", href: "/recruiter/jobs", icon: "💼" },
-      { name: "📈 Analytics", href: "/recruiter/analytics", icon: "📈" },
-      { name: "🏢 Company Profile", href: "/recruiter/profile", icon: "🏢" }
+      { name: "📈 Analytics", href: "/recruiter/analytics", icon: "📈" }
     ];
   }
+
+  const isProfileActive = pathname === profileHref;
 
   return (
     <div className="flex h-screen bg-slate-950 text-slate-100 overflow-hidden font-sans">
@@ -127,21 +130,39 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-800 bg-slate-900/50">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="h-8 w-8 rounded-full bg-emerald-600 flex items-center justify-center text-white text-xs font-bold uppercase">
-              {user.email[0]}
+        {/* Merged Bottom Left Profile Card */}
+        <div className="p-4 border-t border-slate-800 bg-slate-900/50 space-y-2">
+          <Link
+            href={profileHref}
+            title="Profile & Settings"
+            className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border transition-all cursor-pointer group ${
+              isProfileActive
+                ? "bg-slate-800 border-emerald-500/50 shadow-sm"
+                : "bg-slate-950/60 border-slate-800 hover:bg-slate-800/80 hover:border-slate-700"
+            }`}
+          >
+            <div className="flex items-center gap-2.5 truncate">
+              <div className="h-8 w-8 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white text-xs font-black uppercase shrink-0 shadow-md">
+                {user.email[0]}
+              </div>
+              <div className="truncate">
+                <p className="text-xs font-bold text-white group-hover:text-emerald-400 transition-colors truncate">
+                  {user.email}
+                </p>
+                <p className="text-[10px] text-emerald-400 font-extrabold uppercase tracking-wider">
+                  {user.role.replace("_", " ")}
+                </p>
+              </div>
             </div>
-            <div className="truncate">
-              <p className="text-xs font-medium text-white truncate">{user.email}</p>
-              <p className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">{user.role}</p>
-            </div>
-          </div>
+            <span className="text-slate-400 group-hover:text-white text-xs shrink-0 transition-transform group-hover:scale-110">
+              ⚙️
+            </span>
+          </Link>
           <button
             onClick={logout}
-            className="w-full text-left py-2 px-4 rounded-lg bg-slate-800 hover:bg-red-950/20 hover:text-red-400 border border-slate-700/50 text-xs font-medium text-slate-300 transition-all cursor-pointer"
+            className="w-full text-left py-2 px-3.5 rounded-xl bg-slate-800/60 hover:bg-red-950/30 hover:text-red-400 border border-slate-800 text-xs font-semibold text-slate-300 transition-all cursor-pointer flex items-center gap-2"
           >
-            🚪 Log Out
+            <span>🚪</span> Log Out
           </button>
         </div>
       </aside>
@@ -226,21 +247,39 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-800 bg-slate-900/50 absolute bottom-0 w-full">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="h-8 w-8 rounded-full bg-emerald-600 flex items-center justify-center text-white text-xs font-bold uppercase">
-              {user.email[0]}
+        <div className="p-4 border-t border-slate-800 bg-slate-900/50 absolute bottom-0 w-full space-y-2">
+          <Link
+            href={profileHref}
+            onClick={() => setMobileMenuOpen(false)}
+            title="Profile & Settings"
+            className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border transition-all cursor-pointer group ${
+              isProfileActive
+                ? "bg-slate-800 border-emerald-500/50 shadow-sm"
+                : "bg-slate-950/60 border-slate-800 hover:bg-slate-800/80 hover:border-slate-700"
+            }`}
+          >
+            <div className="flex items-center gap-2.5 truncate">
+              <div className="h-8 w-8 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white text-xs font-black uppercase shrink-0 shadow-md">
+                {user.email[0]}
+              </div>
+              <div className="truncate">
+                <p className="text-xs font-bold text-white group-hover:text-emerald-400 transition-colors truncate">
+                  {user.email}
+                </p>
+                <p className="text-[10px] text-emerald-400 font-extrabold uppercase tracking-wider">
+                  {user.role.replace("_", " ")}
+                </p>
+              </div>
             </div>
-            <div className="truncate">
-              <p className="text-xs font-medium text-white truncate">{user.email}</p>
-              <p className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">{user.role}</p>
-            </div>
-          </div>
+            <span className="text-slate-400 group-hover:text-white text-xs shrink-0">
+              ⚙️
+            </span>
+          </Link>
           <button
             onClick={logout}
-            className="w-full text-left py-2 px-4 rounded-lg bg-slate-800 hover:bg-red-950/20 hover:text-red-400 border border-slate-700/50 text-xs font-medium text-slate-300 transition-all cursor-pointer"
+            className="w-full text-left py-2 px-3.5 rounded-xl bg-slate-800/60 hover:bg-red-950/30 hover:text-red-400 border border-slate-800 text-xs font-semibold text-slate-300 transition-all cursor-pointer flex items-center gap-2"
           >
-            🚪 Log Out
+            <span>🚪</span> Log Out
           </button>
         </div>
       </div>
