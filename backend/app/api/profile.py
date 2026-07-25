@@ -36,7 +36,7 @@ def log_user_activity(db: Session, user_id: int, action: str, description: str):
         activity = ActivityLog(
             user_id=user_id,
             action=action,
-            description=description,
+            details=description,
             timestamp=datetime.now(timezone.utc)
         )
         db.add(activity)
@@ -51,7 +51,7 @@ def get_profile(
     db: Session = Depends(get_db)
 ):
     """
-    Fetches full user profile details tailored to their role (Student, Institute Admin, Super Admin).
+    Fetches full user profile details tailored to their role (Student, Institute Admin, Super Admin, Recruiter).
     """
     role_details: Dict[str, Any] = {}
     statistics: Dict[str, Any] = {}
@@ -178,6 +178,41 @@ def get_profile(
             "manage_system_settings"
         ]
 
+    elif current_user.role in ["recruiter", "recruiter_manager", "company_hr"]:
+        from app.models.company import Company, CompanyUser, JobPost, JobApplication
+        comp_user = db.query(CompanyUser).filter(CompanyUser.user_id == current_user.id).first()
+        company = db.query(Company).filter(Company.id == comp_user.company_id).first() if (comp_user and comp_user.company_id) else None
+
+        full_name = (current_user.username or current_user.email.split("@")[0]).title()
+
+        role_details = {
+            "recruiter_id": comp_user.id if comp_user else None,
+            "designation": comp_user.designation if comp_user else "Talent Acquisition Manager",
+            "department": comp_user.department if comp_user else "Human Resources",
+            "company_name": company.name if company else "Corporate Partner",
+            "company_logo": company.logo_url if company else None,
+            "company_website": company.website if company else None,
+            "company_industry": company.industry if company else None,
+            "company_size": company.company_size if company else None,
+            "headquarters": company.headquarters_city if company else None,
+        }
+
+        active_jobs = db.query(JobPost).filter(JobPost.company_id == company.id).count() if company else 0
+        total_apps = db.query(JobApplication).join(JobPost).filter(JobPost.company_id == company.id).count() if company else 0
+
+        statistics = {
+            "active_job_postings": active_jobs,
+            "total_applications_received": total_apps,
+            "hiring_status": "Active Recruitment"
+        }
+
+        permissions = [
+            "post_jobs",
+            "screen_candidates",
+            "schedule_interviews",
+            "manage_company_profile"
+        ]
+
     return {
         "id": current_user.id,
         "email": current_user.email,
@@ -249,6 +284,18 @@ def update_profile(
                     if req.institute_code: inst.code = req.institute_code
                     if req.institute_website: inst.website = req.institute_website
 
+    elif current_user.role in ["recruiter", "recruiter_manager", "company_hr"]:
+        from app.models.company import Company, CompanyUser
+        comp_user = db.query(CompanyUser).filter(CompanyUser.user_id == current_user.id).first()
+        if comp_user:
+            if req.designation: comp_user.designation = req.designation
+            if req.department: comp_user.department = req.department
+            if comp_user.company_id:
+                comp = db.query(Company).filter(Company.id == comp_user.company_id).first()
+                if comp:
+                    if req.institute_name: comp.name = req.institute_name
+                    if req.institute_website: comp.website = req.institute_website
+
     db.commit()
     log_user_activity(db, current_user.id, "PROFILE_UPDATED", "User updated personal profile details.")
     return {"message": "Profile updated successfully."}
@@ -263,9 +310,9 @@ def upload_avatar(
     db: Session = Depends(get_db)
 ):
     """
-    Uploads a profile picture, cover banner, or institute logo (<5MB, JPG/PNG/WEBP).
+    Uploads and updates user avatar image or institutional logo.
     """
-    ext = f".{file.filename.split('.')[-1].lower()}" if "." in file.filename else ""
+    ext = os.path.splitext(file.filename)[1].lower() if file.filename else ".png"
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -389,7 +436,7 @@ def get_activity_timeline(
         {
             "id": l.id,
             "action": l.action,
-            "description": l.description,
+            "description": l.details or "Activity recorded",
             "timestamp": l.timestamp.strftime("%B %d, %Y - %H:%M UTC") if l.timestamp else "Recently"
         }
         for l in logs
