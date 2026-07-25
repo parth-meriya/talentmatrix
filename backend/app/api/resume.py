@@ -58,7 +58,7 @@ def log_activity(db: Session, user_id: int, action: str, module: str = "Resume")
 
 @router.post("/resume/upload", response_model=Dict[str, Any])
 @router.post("/resumes/upload", response_model=Dict[str, Any])
-def upload_resume(
+async def upload_resume(
     file: UploadFile = File(...),
     roll_number: Optional[str] = Form(None),
     branch: Optional[str] = Form(None),
@@ -68,10 +68,11 @@ def upload_resume(
     db: Session = Depends(get_db)
 ):
     """
-    Student uploads resume (PDF/DOCX <10MB) along with candidate details (Roll No, Branch, Division, Passing Year).
-    Creates a new version (v1, v2, v3...), sets status to 'pending',
-    preserves old active resume, parses ATS data, and alerts Institute Admin.
+    Student uploads resume (PDF/DOCX <10MB) along with candidate details.
+    Uses OWASP secure file upload validation (MIME magic bytes, extension whitelist, UUID filename).
     """
+    from app.services.security_service import validate_and_save_upload_file, log_security_audit_event
+
     student = db.query(Student).filter(Student.user_id == current_user.id).first()
     if not student:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found.")
@@ -87,15 +88,11 @@ def upload_resume(
         student.passing_year = passing_year
         student.graduation_year = passing_year
 
-    # 1. File Validation
-    file_ext = os.path.splitext(file.filename)[1].lower()
-    if file_ext not in [".pdf", ".docx"]:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid format. Only PDF and DOCX files are allowed.")
-
-    contents = file.file.read()
-    if len(contents) > MAX_FILE_SIZE:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File size exceeds maximum 10MB limit.")
-
+    # Secure File Upload Validation & Storage
+    file_ext = os.path.splitext(file.filename)[1].lower() if file.filename else ".pdf"
+    contents = await file.read()
+    file.file.seek(0)
+    saved_url, saved_filename, file_size_bytes = await validate_and_save_upload_file(file, save_dir="static/resumes", allowed_exts={".pdf", ".docx"})
     file_hash = hashlib.md5(contents).hexdigest()
 
     # 2. Determine Version Number

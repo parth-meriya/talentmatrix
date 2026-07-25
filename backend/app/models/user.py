@@ -19,6 +19,13 @@ class User(Base):
     last_login = Column(DateTime, nullable=True)
     notification_preferences = Column(JSON, nullable=True)
     refresh_token = Column(String, nullable=True, index=True)
+    failed_login_attempts = Column(Integer, default=0)
+    locked_until = Column(DateTime, nullable=True)
+    is_email_verified = Column(Boolean, default=True)
+    email_verification_token_hash = Column(String, nullable=True)
+    password_reset_token_hash = Column(String, nullable=True)
+    password_reset_expires_at = Column(DateTime, nullable=True)
+    password_changed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     # Relationships

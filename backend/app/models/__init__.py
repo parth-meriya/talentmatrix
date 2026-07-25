@@ -11,3 +11,8 @@ from app.models.enterprise import (
     CompanyDocument, TalentPool, TalentPoolCandidate, InterviewFeedback,
     RecruitmentEvent, ChatMessage, DigitalOffer, FraudRiskLog, SystemAuditLog
 )
+from app.models.security import (
+    UserLoginSession,
+    UserPasswordHistory,
+    SecurityAuditLog
+)

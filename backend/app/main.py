@@ -16,7 +16,11 @@ app = FastAPI(
     redoc_url=f"{settings.API_V1_STR}/redoc"
 )
 
-# CORS Policy configuration (allow_credentials=False for wildcard origins compatibility)
+# Include OWASP Security Headers Middleware
+from app.core.security_headers import OWASPSecurityHeadersMiddleware
+app.add_middleware(OWASPSecurityHeadersMiddleware)
+
+# CORS Policy configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
