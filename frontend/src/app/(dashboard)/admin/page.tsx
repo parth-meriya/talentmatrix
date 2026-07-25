@@ -37,6 +37,59 @@ export default function AdminInstitutesPage() {
   const [adminName, setAdminName] = useState("");
   const [uploadingLogoId, setUploadingLogoId] = useState<number | null>(null);
 
+  // Edit Institute State
+  const [editingInstitute, setEditingInstitute] = useState<any | null>(null);
+  const [editInstFormData, setEditInstFormData] = useState({
+    name: "",
+    code: "",
+    domain: "",
+    website: "",
+    address: "",
+    city: "",
+    state: "",
+    country: "",
+    subscription_status: "active",
+    admin_name: "",
+    admin_email: "",
+    admin_password: "",
+  });
+  const [savingInstitute, setSavingInstitute] = useState(false);
+
+  const handleOpenEditInstituteModal = (inst: any) => {
+    setEditingInstitute(inst);
+    setEditInstFormData({
+      name: inst.name || "",
+      code: inst.code || "",
+      domain: inst.domain || "",
+      website: inst.website || "",
+      address: inst.address || "",
+      city: inst.city || "",
+      state: inst.state || "",
+      country: inst.country || "",
+      subscription_status: inst.subscription_status || "active",
+      admin_name: inst.admin_name || "",
+      admin_email: inst.admin_email || "",
+      admin_password: "",
+    });
+  };
+
+  const handleSaveInstituteEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingInstitute) return;
+    setSavingInstitute(true);
+    try {
+      await api.updateInstitute(editingInstitute.id, editInstFormData);
+      alert(`Campus profile '${editInstFormData.name}' updated successfully!`);
+      setEditingInstitute(null);
+      fetchData();
+    } catch (err: any) {
+      console.error("Institute update error:", err);
+      alert(err.message || "Failed to update institute details.");
+    } finally {
+      setSavingInstitute(false);
+    }
+  };
+
   const handleSearchStudents = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setSearchingStudents(true);
@@ -612,9 +665,10 @@ export default function AdminInstitutesPage() {
                 <tr className="border-b border-slate-800 text-slate-500 uppercase font-bold tracking-wider">
                   <th className="py-3 px-4">Logo</th>
                   <th className="py-3 px-4">Campus Name</th>
+                  <th className="py-3 px-4">Code / Join</th>
                   <th className="py-3 px-4">Domain</th>
-                  <th className="py-3 px-4">Address</th>
                   <th className="py-3 px-4">Subscription</th>
+                  <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
@@ -630,24 +684,35 @@ export default function AdminInstitutesPage() {
                           )}
                         </div>
                         <label className="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded cursor-pointer transition-all">
-                          {uploadingLogoId === inst.id ? "..." : "Edit"}
+                          {uploadingLogoId === inst.id ? "..." : "Logo"}
                           <input type="file" accept="image/*" onChange={(e) => handleAdminLogoUpload(e, inst.id)} className="hidden" />
                         </label>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-white font-bold">{inst.name}</td>
+                    <td className="py-3 px-4 text-white font-bold">
+                      <div>{inst.name}</div>
+                      {inst.admin_name && <div className="text-[11px] text-slate-400 font-normal">Admin: {inst.admin_name} ({inst.admin_email})</div>}
+                    </td>
+                    <td className="py-3 px-4 font-mono font-bold text-emerald-400">{inst.code || `INST-${String(inst.id).padStart(3, '0')}`}</td>
                     <td className="py-3 px-4 font-mono">{inst.domain}</td>
-                    <td className="py-3 px-4">{inst.address}</td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       <span className="bg-emerald-500/10 text-emerald-400 text-[10px] uppercase font-bold px-2 py-1 rounded border border-emerald-500/20 whitespace-nowrap inline-block">
                         {inst.subscription_status}
                       </span>
                     </td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <button
+                        onClick={() => handleOpenEditInstituteModal(inst)}
+                        className="px-3 py-1.5 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/40 text-xs font-bold rounded-lg transition-all cursor-pointer shadow-sm flex items-center gap-1.5 ml-auto"
+                      >
+                        ✏️ Edit Campus
+                      </button>
+                    </td>
                   </tr>
                 ))}
                 {institutes.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="text-center py-8 text-slate-500">
+                    <td colSpan={6} className="text-center py-8 text-slate-500">
                       No institutes found. Click 'Add Institute' to register.
                     </td>
                   </tr>
@@ -744,6 +809,201 @@ export default function AdminInstitutesPage() {
           </button>
         </form>
       ))}
+
+      {/* EDIT INSTITUTE MODAL */}
+      {editingInstitute && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 md:p-8 space-y-6 shadow-2xl overflow-y-auto max-h-[90vh]">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <span>🏫 Edit Campus Tenancy Info</span>
+                  <span className="text-xs bg-purple-500/20 text-purple-300 px-2.5 py-0.5 rounded-full border border-purple-500/30 font-mono">
+                    ID: #{editingInstitute.id}
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Update institution details, join code, domain, location, and primary administrator credentials.
+                </p>
+              </div>
+              <button
+                onClick={() => setEditingInstitute(null)}
+                className="text-slate-400 hover:text-white font-bold transition-all cursor-pointer text-base"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveInstituteEdit} className="space-y-5 text-xs">
+              <h4 className="font-extrabold text-purple-400 uppercase tracking-wider text-[11px] border-b border-slate-800/80 pb-2">
+                🏛️ Institution Metadata & Code
+              </h4>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Campus Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editInstFormData.name}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, name: e.target.value })}
+                    placeholder="e.g. Silicon Valley Institute of Technology"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-emerald-400 mb-1">🏫 Institute Join Code *</label>
+                  <input
+                    type="text"
+                    value={editInstFormData.code}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, code: e.target.value })}
+                    placeholder="e.g. SVIT2026"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-emerald-500 font-mono font-bold uppercase"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Campus Domain</label>
+                  <input
+                    type="text"
+                    value={editInstFormData.domain}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, domain: e.target.value })}
+                    placeholder="e.g. svit.edu"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-purple-500 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Website URL</label>
+                  <input
+                    type="url"
+                    value={editInstFormData.website}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, website: e.target.value })}
+                    placeholder="https://svit.edu"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-purple-500 font-mono"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block font-bold text-slate-300 mb-1">Street Address</label>
+                  <input
+                    type="text"
+                    value={editInstFormData.address}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, address: e.target.value })}
+                    placeholder="e.g. 200 Technology Way"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">City</label>
+                  <input
+                    type="text"
+                    value={editInstFormData.city}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, city: e.target.value })}
+                    placeholder="e.g. San Jose"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">State / Province</label>
+                  <input
+                    type="text"
+                    value={editInstFormData.state}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, state: e.target.value })}
+                    placeholder="e.g. California"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Country</label>
+                  <input
+                    type="text"
+                    value={editInstFormData.country}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, country: e.target.value })}
+                    placeholder="e.g. USA"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-purple-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Subscription Plan Status</label>
+                  <select
+                    value={editInstFormData.subscription_status}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, subscription_status: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-purple-500 font-bold"
+                  >
+                    <option value="active">ACTIVE (Full Platform)</option>
+                    <option value="trial">TRIAL (30 Days Evaluation)</option>
+                    <option value="suspended">SUSPENDED (Access Paused)</option>
+                  </select>
+                </div>
+              </div>
+
+              <h4 className="font-extrabold text-blue-400 uppercase tracking-wider text-[11px] border-b border-slate-800/80 pb-2 pt-3">
+                👤 Primary Administrator Credentials
+              </h4>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Admin Full Name</label>
+                  <input
+                    type="text"
+                    value={editInstFormData.admin_name}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, admin_name: e.target.value })}
+                    placeholder="e.g. Dr. Robert Vance"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">Admin Email Address</label>
+                  <input
+                    type="email"
+                    value={editInstFormData.admin_email}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, admin_email: e.target.value })}
+                    placeholder="admin@svit.edu"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 font-mono"
+                  />
+                </div>
+
+                <div className="md:col-span-2 bg-slate-950 border border-amber-500/30 p-4 rounded-2xl space-y-2">
+                  <label className="block font-bold text-amber-300 text-xs uppercase tracking-wider">
+                    🔑 Reset Administrator Password (Optional)
+                  </label>
+                  <input
+                    type="password"
+                    value={editInstFormData.admin_password}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, admin_password: e.target.value })}
+                    placeholder="Leave blank to keep existing password (or type new password)"
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setEditingInstitute(null)}
+                  className="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700 transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingInstitute}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-xs font-bold shadow-lg transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {savingInstitute ? "Saving Campus Info..." : "Save Campus Info 🚀"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

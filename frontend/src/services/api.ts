@@ -783,5 +783,10 @@ export const api = {
     const res = await axiosInstance.get(url);
     return res.data;
   },
+
+  updateInstitute: async (instituteId: number, data: any) => {
+    const res = await axiosInstance.put(`admin/institutes/${instituteId}`, data);
+    return res.data;
+  },
 };
 

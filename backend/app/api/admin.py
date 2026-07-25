@@ -75,15 +75,137 @@ def create_new_institute(
     db.refresh(inst)
     return inst
 
-@router.get("/institutes", response_model=List[InstituteOut])
+@router.get("/institutes")
 def get_all_institutes(
     current_user: User = Depends(RoleChecker(["super_admin"])),
     db: Session = Depends(get_db)
 ):
     """
-    Renders list of all registered colleges and campuses.
+    Renders list of all registered colleges and campuses with admin info.
     """
-    return db.query(Institute).all()
+    institutes = db.query(Institute).all()
+    result = []
+    for inst in institutes:
+        admin_prof = db.query(InstituteAdmin).filter(InstituteAdmin.institute_id == inst.id).first()
+        admin_user = db.query(User).filter(User.id == admin_prof.user_id).first() if admin_prof else None
+        
+        result.append({
+            "id": inst.id,
+            "name": inst.name,
+            "code": inst.code or f"INST-{inst.id:03d}",
+            "domain": inst.domain,
+            "website": inst.website,
+            "address": inst.address,
+            "city": inst.city,
+            "state": inst.state,
+            "country": inst.country,
+            "logo_url": inst.logo_url,
+            "subscription_status": inst.subscription_status or "active",
+            "is_active": inst.is_active,
+            "admin_name": admin_prof.full_name if admin_prof else None,
+            "admin_email": admin_user.email if admin_user else None,
+            "created_at": inst.created_at.isoformat() if inst.created_at else None,
+        })
+    return result
+
+@router.put("/institutes/{institute_id}")
+def update_institute_info(
+    institute_id: int,
+    req: InstituteUpdate,
+    current_user: User = Depends(RoleChecker(["super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Updates an educational institute entity and its primary administrator info.
+    """
+    inst = db.query(Institute).filter(Institute.id == institute_id).first()
+    if not inst:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Institute entity not found."
+        )
+
+    # Check domain uniqueness if updating domain
+    if req.domain and req.domain.strip() and req.domain.strip() != inst.domain:
+        domain_exists = db.query(Institute).filter(
+            Institute.domain == req.domain.strip(),
+            Institute.id != institute_id
+        ).first()
+        if domain_exists:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Domain '{req.domain}' is already registered by another institute."
+            )
+        inst.domain = req.domain.strip()
+
+    # Check institute code uniqueness if updating code
+    if req.code and req.code.strip() and req.code.strip() != inst.code:
+        code_exists = db.query(Institute).filter(
+            Institute.code == req.code.strip().upper(),
+            Institute.id != institute_id
+        ).first()
+        if code_exists:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Institute code '{req.code}' is already assigned to another campus."
+            )
+        inst.code = req.code.strip().upper()
+
+    if req.name is not None:
+        inst.name = req.name.strip()
+    if req.website is not None:
+        inst.website = req.website.strip()
+    if req.address is not None:
+        inst.address = req.address.strip()
+    if req.city is not None:
+        inst.city = req.city.strip()
+    if req.state is not None:
+        inst.state = req.state.strip()
+    if req.country is not None:
+        inst.country = req.country.strip()
+    if req.subscription_status is not None:
+        inst.subscription_status = req.subscription_status
+
+    # Admin info updates
+    admin_prof = db.query(InstituteAdmin).filter(InstituteAdmin.institute_id == inst.id).first()
+    if admin_prof:
+        if req.admin_name is not None:
+            admin_prof.full_name = req.admin_name.strip()
+        admin_user = db.query(User).filter(User.id == admin_prof.user_id).first()
+        if admin_user:
+            if req.admin_email and req.admin_email.strip().lower() != admin_user.email.lower():
+                new_email = req.admin_email.strip().lower()
+                email_exists = db.query(User).filter(
+                    User.email == new_email,
+                    User.id != admin_user.id
+                ).first()
+                if email_exists:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Admin email '{req.admin_email}' is already taken."
+                    )
+                admin_user.email = new_email
+            if req.admin_password and req.admin_password.strip():
+                admin_user.password_hash = hash_password(req.admin_password.strip())
+
+    # Log audit
+    log = AuditLog(
+        user_id=current_user.id,
+        action="update_institute",
+        entity_name="institutes",
+        entity_id=inst.id,
+        details=f"Updated institute info for '{inst.name}' (ID: {inst.id})"
+    )
+    db.add(log)
+
+    db.commit()
+    db.refresh(inst)
+
+    return {
+        "status": "success",
+        "message": f"Institute '{inst.name}' updated successfully.",
+        "institute_id": inst.id
+    }
 
 @router.get("/logs")
 def get_system_logs(
