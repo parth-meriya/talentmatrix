@@ -31,21 +31,39 @@ def create_single_student(
             detail="Institute admin association profile not found."
         )
 
-    # Email uniqueness check
-    user_exists = db.query(User).filter(User.email == req.email).first()
+    from sqlalchemy import func
+
+    email_clean = req.email.strip().lower()
+    enrollment_clean = req.enrollment_number.strip()
+
+    # 1. Email uniqueness check (case-insensitive)
+    user_exists = db.query(User).filter(func.lower(User.email) == email_clean).first()
     if user_exists:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Account email '{req.email}' is already registered."
+            detail=f"Student account with email '{req.email}' already exists in the system."
         )
 
-    # Enrollment uniqueness check
-    student_exists = db.query(Student).filter(Student.enrollment_number == req.enrollment_number).first()
+    # 2. Enrollment uniqueness check (case-insensitive)
+    student_exists = db.query(Student).filter(func.lower(Student.enrollment_number) == enrollment_clean.lower()).first()
     if student_exists:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Enrollment number '{req.enrollment_number}' is already registered."
+            detail=f"Student with enrollment number '{req.enrollment_number}' already exists in the system."
         )
+
+    # 3. Roll Number uniqueness check (within same institute) if provided
+    if req.roll_number and req.roll_number.strip():
+        roll_clean = req.roll_number.strip().lower()
+        roll_exists = db.query(Student).filter(
+            Student.institute_id == admin.institute_id,
+            func.lower(Student.roll_number) == roll_clean
+        ).first()
+        if roll_exists:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Student with roll number '{req.roll_number}' already exists in this institute."
+            )
 
     db_user = User(
         email=req.email,
@@ -122,17 +140,31 @@ async def import_students_csv(
             errors.append(f"Row {idx+1}: Missing mandatory values (email, enrollment_number, or name).")
             continue
             
-        # Check user uniqueness
-        exists = db.query(User).filter(User.email == email).first()
+        email_clean = email.strip().lower()
+        enrollment_clean = enrollment_number.strip().lower()
+
+        # Check user email uniqueness (case-insensitive)
+        exists = db.query(User).filter(func.lower(User.email) == email_clean).first()
         if exists:
-            errors.append(f"Row {idx+1}: Account email '{email}' already registered.")
+            errors.append(f"Row {idx+1}: Account email '{email}' already registered. Skipped duplicate creation.")
             continue
 
-        # Check student enrollment uniqueness
-        student_exists = db.query(Student).filter(Student.enrollment_number == enrollment_number).first()
+        # Check student enrollment uniqueness (case-insensitive)
+        student_exists = db.query(Student).filter(func.lower(Student.enrollment_number) == enrollment_clean).first()
         if student_exists:
-            errors.append(f"Row {idx+1}: Enrollment number '{enrollment_number}' already registered.")
+            errors.append(f"Row {idx+1}: Enrollment number '{enrollment_number}' already registered. Skipped duplicate creation.")
             continue
+
+        # Check roll number uniqueness within institute if provided
+        if roll_number and roll_number.strip():
+            roll_clean = roll_number.strip().lower()
+            roll_exists = db.query(Student).filter(
+                Student.institute_id == admin.institute_id,
+                func.lower(Student.roll_number) == roll_clean
+            ).first()
+            if roll_exists:
+                errors.append(f"Row {idx+1}: Roll number '{roll_number}' already registered in this institute. Skipped duplicate creation.")
+                continue
             
         # Register User instance
         db_user = User(

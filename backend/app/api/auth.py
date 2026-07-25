@@ -149,6 +149,19 @@ def register_student(req: StudentRegisterRequest, db: Session = Depends(get_db))
         institute.code = f"INST-{institute.id:03d}"
         db.commit()
 
+    # 4. Roll Number Uniqueness Check (within target institute)
+    if req.roll_number and req.roll_number.strip():
+        roll_clean = req.roll_number.strip().lower()
+        roll_exists = db.query(Student).filter(
+            Student.institute_id == institute.id,
+            func.lower(Student.roll_number) == roll_clean
+        ).first()
+        if roll_exists:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Student with roll number '{req.roll_number}' is already registered in this institute."
+            )
+
     # 4. Create User & Student Account
     user = User(
         email=email_clean,
