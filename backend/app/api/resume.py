@@ -416,6 +416,14 @@ def submit_resume_review(
     except Exception as e:
         print("Gemini AI Career Coach analysis trigger fallback:", e)
 
+    # Automated Workflow: Generate Skill Roadmaps from confirmed resume/CV
+    if req.status == "approved":
+        try:
+            from app.services.learning_service import generate_roadmaps_from_approved_resume
+            generate_roadmaps_from_approved_resume(db, resume.student_id, resume)
+        except Exception as e:
+            print("Automated resume roadmap generation trigger fallback:", e)
+
     # Notify student
     student = db.query(Student).filter(Student.id == resume.student_id).first()
     if student:

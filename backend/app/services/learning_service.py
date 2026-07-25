@@ -272,3 +272,150 @@ def handle_low_assessment_automation(db: Session, student_id: int, assessment_ti
     )
     db.add(rec)
     db.commit()
+
+
+def generate_roadmaps_from_approved_resume(db: Session, student_id: int, resume) -> List[LearningPath]:
+    """
+    Automated Workflow: When institute confirms/approves candidate's resume/CV,
+    automatically extracts skills from resume parsed_data and generates personalized
+    Roadmap Skill paths & modules for the candidate.
+    """
+    if not resume or not resume.parsed_data:
+        return []
+
+    parsed = resume.parsed_data if isinstance(resume.parsed_data, dict) else {}
+    extracted_skills = parsed.get("skills", [])
+    if not isinstance(extracted_skills, list):
+        extracted_skills = []
+
+    # Also pull skills from database if student registered explicit Skill rows
+    existing_skill_rows = db.query(Skill.name).filter(Skill.student_id == student_id).all()
+    for s_row in existing_skill_rows:
+        if s_row[0] and s_row[0].strip():
+            extracted_skills.append(s_row[0].strip())
+
+    # Unique normalized skill names
+    unique_skills = []
+    seen = set()
+    for sk in extracted_skills:
+        if isinstance(sk, str) and sk.strip():
+            norm = sk.strip().title()
+            if norm not in seen:
+                seen.add(norm)
+                unique_skills.append(norm)
+
+    if not unique_skills:
+        unique_skills = ["Python", "SQL", "React"]
+
+    created_paths = []
+    target_role = parsed.get("target_role") or parsed.get("job_title") or "Software Engineer"
+
+    for skill_name in unique_skills:
+        # Check if roadmap path already exists for this candidate & skill
+        existing = db.query(LearningPath).filter(
+            LearningPath.student_id == student_id,
+            LearningPath.skill_name.ilike(skill_name)
+        ).first()
+
+        if existing:
+            continue
+
+        # Check if we have a detailed blueprint or build a dynamic blueprint
+        blueprint = CURATED_ROADMAP_BLUEPRINTS.get(skill_name)
+        if not blueprint:
+            blueprint = {
+                "category": "Technical Competency",
+                "target_role": target_role,
+                "difficulty": "Intermediate",
+                "modules": [
+                    {
+                        "title": f"{skill_name} Fundamentals & Core Syntax",
+                        "description": f"Master core syntax, principles, and foundational concepts of {skill_name}.",
+                        "xp": 50,
+                        "lessons": [
+                            {"title": f"{skill_name} Core Documentation & Guide", "type": "docs", "url": f"https://www.google.com/search?q={skill_name}+documentation", "duration": 25},
+                            {"title": f"Practice Quiz: {skill_name} Fundamentals", "type": "practice_questions", "url": "/student/tests", "duration": 15}
+                        ]
+                    },
+                    {
+                        "title": f"Advanced {skill_name} & Real-World Application",
+                        "description": f"Build industry-grade projects using {skill_name} best practices.",
+                        "xp": 80,
+                        "lessons": [
+                            {"title": f"{skill_name} Architecture & Design Patterns", "type": "article", "url": f"https://github.com/topics/{skill_name.lower().replace(' ', '-')}", "duration": 35},
+                            {"title": f"Mini Project: {skill_name} Production Application", "type": "mini_project", "url": f"https://github.com/topics/{skill_name.lower().replace(' ', '-')}", "duration": 60}
+                        ]
+                    }
+                ]
+            }
+
+        path = LearningPath(
+            student_id=student_id,
+            skill_name=skill_name,
+            category=blueprint.get("category", "Technical Competency"),
+            target_role=blueprint.get("target_role", target_role),
+            difficulty=blueprint.get("difficulty", "Intermediate"),
+            total_modules=len(blueprint["modules"]),
+            completed_modules=0,
+            progress_percentage=0.0,
+            status="in_progress"
+        )
+        db.add(path)
+        db.commit()
+        db.refresh(path)
+
+        for m_idx, mod_spec in enumerate(blueprint["modules"], 1):
+            mod = LearningModule(
+                path_id=path.id,
+                title=mod_spec["title"],
+                description=mod_spec["description"],
+                order_index=m_idx,
+                is_unlocked=(m_idx == 1),
+                is_completed=False,
+                xp_reward=mod_spec["xp"]
+            )
+            db.add(mod)
+            db.commit()
+            db.refresh(mod)
+
+            for l_idx, l_spec in enumerate(mod_spec["lessons"], 1):
+                lesson = LearningLesson(
+                    module_id=mod.id,
+                    title=l_spec["title"],
+                    content_type=l_spec["type"],
+                    description=f"Resource for {l_spec['title']}",
+                    resource_url=l_spec["url"],
+                    duration_minutes=l_spec["duration"],
+                    order_index=l_idx
+                )
+                db.add(lesson)
+            db.commit()
+
+        created_paths.append(path)
+
+    # If new roadmaps created, notify student and add AI Recommendation
+    if created_paths:
+        path_names = ", ".join(p.skill_name for p in created_paths[:5])
+        student = db.query(Student).filter(Student.id == student_id).first()
+        if student and student.user_id:
+            notify_user(
+                db=db,
+                user_id=student.user_id,
+                title="🗺️ Personalized Resume Skill Roadmaps Created!",
+                message=f"Your institute confirmed your CV! New skill roadmaps generated from your resume: {path_names}."
+            )
+
+        rec = AIRecommendation(
+            student_id=student_id,
+            category="resume_roadmap",
+            title="🎯 Resume Skill Roadmaps Generated",
+            description=f"Your institute confirmed your CV! Automated roadmaps created for your resume skills: {path_names}.",
+            priority="high",
+            difficulty="Intermediate",
+            action_url="/student/roadmap",
+            reason="Automated skill roadmap trigger from confirmed candidate CV."
+        )
+        db.add(rec)
+        db.commit()
+
+    return created_paths
