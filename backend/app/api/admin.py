@@ -6,7 +6,7 @@ from app.auth.security import hash_password
 from app.models.user import User
 from app.models.institute import Institute, InstituteAdmin
 from app.models.log import AuditLog
-from app.schemas.institute import InstituteCreate, InstituteOut
+from app.schemas.institute import InstituteCreate, InstituteOut, InstituteUpdate
 from typing import List, Dict, Any
 
 router = APIRouter(prefix="/admin", tags=["Super Admin Module"])
