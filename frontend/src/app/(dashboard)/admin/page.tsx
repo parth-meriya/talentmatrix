@@ -35,6 +35,7 @@ export default function AdminInstitutesPage() {
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
   const [adminName, setAdminName] = useState("");
+  const [adminPhone, setAdminPhone] = useState("");
   const [uploadingLogoId, setUploadingLogoId] = useState<number | null>(null);
 
   // Edit Institute State
@@ -51,6 +52,7 @@ export default function AdminInstitutesPage() {
     subscription_status: "active",
     admin_name: "",
     admin_email: "",
+    admin_phone: "",
     admin_password: "",
   });
   const [savingInstitute, setSavingInstitute] = useState(false);
@@ -69,6 +71,7 @@ export default function AdminInstitutesPage() {
       subscription_status: inst.subscription_status || "active",
       admin_name: inst.admin_name || "",
       admin_email: inst.admin_email || "",
+      admin_phone: inst.admin_phone || "",
       admin_password: "",
     });
   };
@@ -197,7 +200,8 @@ export default function AdminInstitutesPage() {
         address,
         admin_email: adminEmail,
         admin_password: adminPassword,
-        admin_name: adminName
+        admin_name: adminName,
+        admin_phone: adminPhone
       };
       await api.createInstitute(payload);
       
@@ -208,6 +212,7 @@ export default function AdminInstitutesPage() {
       setAdminEmail("");
       setAdminPassword("");
       setAdminName("");
+      setAdminPhone("");
       setCreating(false);
       
       fetchData();
@@ -691,7 +696,19 @@ export default function AdminInstitutesPage() {
                     </td>
                     <td className="py-3 px-4 text-white font-bold">
                       <div>{inst.name}</div>
-                      {inst.admin_name && <div className="text-[11px] text-slate-400 font-normal">Admin: {inst.admin_name} ({inst.admin_email})</div>}
+                      {inst.admin_name && (
+                        <div className="text-[11px] text-slate-400 font-normal flex items-center gap-1.5 flex-wrap mt-0.5">
+                          <span>👤 {inst.admin_name}</span>
+                          <span>•</span>
+                          <span className="font-mono text-slate-300">📧 {inst.admin_email}</span>
+                          {inst.admin_phone && (
+                            <>
+                              <span>•</span>
+                              <span className="font-mono text-emerald-400 font-bold">📱 {inst.admin_phone}</span>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-4 font-mono font-bold text-emerald-400">{inst.code || `INST-${String(inst.id).padStart(3, '0')}`}</td>
                     <td className="py-3 px-4 font-mono">{inst.domain}</td>
@@ -768,7 +785,7 @@ export default function AdminInstitutesPage() {
 
           <h3 className="text-sm font-bold text-white border-t border-slate-800 pt-6 pb-2 uppercase tracking-wider text-slate-400">Primary Administrator Credentials</h3>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             <div>
               <label className="block text-slate-400 text-xs font-semibold mb-2">Admin Full Name</label>
               <input
@@ -787,6 +804,16 @@ export default function AdminInstitutesPage() {
                 value={adminEmail}
                 onChange={(e) => setAdminEmail(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-lg px-4 py-2 text-sm focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 text-xs font-semibold mb-2">📱 Admin Phone Number</label>
+              <input
+                type="tel"
+                value={adminPhone}
+                onChange={(e) => setAdminPhone(e.target.value)}
+                placeholder="e.g. +91 9876543210"
+                className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-lg px-4 py-2 text-sm focus:outline-none font-mono"
               />
             </div>
             <div>
@@ -966,6 +993,17 @@ export default function AdminInstitutesPage() {
                     value={editInstFormData.admin_email}
                     onChange={(e) => setEditInstFormData({ ...editInstFormData, admin_email: e.target.value })}
                     placeholder="admin@svit.edu"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1">📱 Admin Phone Number</label>
+                  <input
+                    type="tel"
+                    value={editInstFormData.admin_phone}
+                    onChange={(e) => setEditInstFormData({ ...editInstFormData, admin_phone: e.target.value })}
+                    placeholder="e.g. +91 9876543210"
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 font-mono"
                   />
                 </div>

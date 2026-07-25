@@ -57,7 +57,8 @@ def create_new_institute(
     admin_profile = InstituteAdmin(
         user_id=admin_user.id,
         institute_id=inst.id,
-        full_name=req.admin_name
+        full_name=req.admin_name,
+        phone=req.admin_phone
     )
     db.add(admin_profile)
     
@@ -81,7 +82,7 @@ def get_all_institutes(
     db: Session = Depends(get_db)
 ):
     """
-    Renders list of all registered colleges and campuses with admin info.
+    Renders list of all registered colleges and campuses with admin info and phone number.
     """
     institutes = db.query(Institute).all()
     result = []
@@ -104,6 +105,7 @@ def get_all_institutes(
             "is_active": inst.is_active,
             "admin_name": admin_prof.full_name if admin_prof else None,
             "admin_email": admin_user.email if admin_user else None,
+            "admin_phone": admin_prof.phone if admin_prof else None,
             "created_at": inst.created_at.isoformat() if inst.created_at else None,
         })
     return result
@@ -171,6 +173,8 @@ def update_institute_info(
     if admin_prof:
         if req.admin_name is not None:
             admin_prof.full_name = req.admin_name.strip()
+        if req.admin_phone is not None:
+            admin_prof.phone = req.admin_phone.strip()
         admin_user = db.query(User).filter(User.id == admin_prof.user_id).first()
         if admin_user:
             if req.admin_email and req.admin_email.strip().lower() != admin_user.email.lower():

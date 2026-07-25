@@ -17,6 +17,7 @@ class InstituteOut(BaseModel):
     is_active: bool = True
     admin_name: Optional[str] = None
     admin_email: Optional[str] = None
+    admin_phone: Optional[str] = None
     created_at: datetime
     
     class Config:
@@ -34,6 +35,7 @@ class InstituteCreate(BaseModel):
     admin_email: EmailStr
     admin_password: str
     admin_name: str
+    admin_phone: Optional[str] = None
 
 class InstituteUpdate(BaseModel):
     name: Optional[str] = None
@@ -47,6 +49,7 @@ class InstituteUpdate(BaseModel):
     subscription_status: Optional[str] = None
     admin_name: Optional[str] = None
     admin_email: Optional[EmailStr] = None
+    admin_phone: Optional[str] = None
     admin_password: Optional[str] = None
 
 class InstituteAdminOut(BaseModel):
