@@ -25,8 +25,12 @@ def global_enterprise_search(
     """
     term = f"%{q.strip()}%"
 
+    from app.models.institute import Institute
+
     # 1. Search Students
-    students = db.query(Student).filter(
+    students = db.query(Student, Institute.name.label("institute_name")).outerjoin(
+        Institute, Student.institute_id == Institute.id
+    ).filter(
         or_(
             Student.full_name.ilike(term),
             Student.enrollment_number.ilike(term),
@@ -34,10 +38,20 @@ def global_enterprise_search(
             Student.phone_number.ilike(term)
         )
     ).limit(10).all()
-    student_results = [
-        {"id": s.id, "title": s.full_name, "subtitle": f"{s.enrollment_number} ({s.branch})", "type": "student", "url": "/institute/students"}
-        for s in students
-    ]
+
+    student_results = []
+    for s, inst_name in students:
+        c_name = inst_name or "TalentMatrix Institute"
+        e_no = s.enrollment_number or "N/A"
+        student_results.append({
+            "id": s.id,
+            "title": s.full_name,
+            "enrollment_number": e_no,
+            "college_name": c_name,
+            "subtitle": f"Enrollment No: {e_no} • College: {c_name}",
+            "type": "student",
+            "url": "/institute/students" if current_user.role in ["institute_admin", "super_admin"] else "/recruiter/candidates/compare"
+        })
 
     # 2. Search Companies & Jobs
     companies = db.query(Company).filter(Company.name.ilike(term)).limit(5).all()

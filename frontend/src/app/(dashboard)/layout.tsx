@@ -40,48 +40,48 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     profileHref = "/student/profile";
     navItems = [
       { name: "My Overview", href: "/student", icon: "📊" },
-      { name: "🤖 AI Career Coach", href: "/student/coach", icon: "🤖" },
-      { name: "🗺️ Learning Roadmap", href: "/student/roadmap", icon: "🗺️" },
+      { name: "AI Career Coach", href: "/student/coach", icon: "🤖" },
+      { name: "Learning Roadmap", href: "/student/roadmap", icon: "🗺️" },
       { name: "Placement Drives", href: "/student/placements", icon: "💼" },
-      { name: "🏢 Job Opportunities", href: "/student/jobs", icon: "🏢" },
+      { name: "Job Opportunities", href: "/student/jobs", icon: "🏢" },
       { name: "Resume Analyzer", href: "/student/resume", icon: "📄" },
       { name: "Practice Tests", href: "/student/tests", icon: "📝" },
-      { name: "💬 Real-Time Chat", href: "/chat", icon: "💬" }
+      { name: "Real-Time Chat", href: "/chat", icon: "💬" }
     ];
   } else if (user.role === "institute_admin") {
     profileHref = "/institute/profile";
     navItems = [
       { name: "Institute Overview", href: "/institute", icon: "📊" },
-      { name: "📊 Skill Analytics", href: "/institute/analytics/skills", icon: "📊" },
+      { name: "Skill Analytics", href: "/institute/analytics/skills", icon: "📊" },
       { name: "Placement Drives", href: "/institute/placements", icon: "💼" },
       { name: "Pending Profiles", href: "/institute/students/pending", icon: "🕒" },
       { name: "Resume Reviews", href: "/institute/resumes", icon: "📄" },
       { name: "Manage Students", href: "/institute/students", icon: "👥" },
       { name: "Assessments", href: "/institute/assessments", icon: "⚙️" },
-      { name: "💬 Real-Time Chat", href: "/chat", icon: "💬" }
+      { name: "Real-Time Chat", href: "/chat", icon: "💬" }
     ];
   } else if (user.role === "super_admin") {
     profileHref = "/admin/profile";
     navItems = [
       { name: "Manage Institutes", href: "/admin", icon: "🏫" },
-      { name: "⚡ Learning Analytics", href: "/admin/analytics/learning", icon: "⚡" },
-      { name: "🛡️ AI Fraud Detection", href: "/admin/fraud-detection", icon: "🛡️" },
+      { name: "Learning Analytics", href: "/admin/analytics/learning", icon: "⚡" },
+      { name: "AI Fraud Detection", href: "/admin/fraud-detection", icon: "🛡️" },
       { name: "Audit Logs", href: "/admin/logs", icon: "📋" },
-      { name: "💬 Real-Time Chat", href: "/chat", icon: "💬" }
+      { name: "Real-Time Chat", href: "/chat", icon: "💬" }
     ];
   } else if (user.role === "recruiter") {
     profileHref = "/recruiter/profile";
     navItems = [
       { name: "Recruiter Dashboard", href: "/recruiter", icon: "📊" },
-      { name: "🤖 AI Hiring Dashboard", href: "/recruiter/ai-dashboard", icon: "🤖" },
-      { name: "🤖 AI Recruiter Assistant", href: "/recruiter/assistant", icon: "🤖" },
-      { name: "⚖️ Candidate Compare", href: "/recruiter/candidates/compare", icon: "⚖️" },
-      { name: "💼 Job Posts", href: "/recruiter/jobs", icon: "💼" },
-      { name: "📁 Company Documents", href: "/recruiter/documents", icon: "📁" },
-      { name: "🏷️ Talent Pools", href: "/recruiter/talent-pools", icon: "🏷️" },
-      { name: "📅 Recruitment Calendar", href: "/recruiter/calendar", icon: "📅" },
-      { name: "📈 Analytics", href: "/recruiter/analytics", icon: "📈" },
-      { name: "💬 Real-Time Chat", href: "/chat", icon: "💬" }
+      { name: "AI Hiring Dashboard", href: "/recruiter/ai-dashboard", icon: "🤖" },
+      { name: "AI Recruiter Assistant", href: "/recruiter/assistant", icon: "🤖" },
+      { name: "Candidate Compare", href: "/recruiter/candidates/compare", icon: "⚖️" },
+      { name: "Job Posts", href: "/recruiter/jobs", icon: "💼" },
+      { name: "Company Documents", href: "/recruiter/documents", icon: "📁" },
+      { name: "Talent Pools", href: "/recruiter/talent-pools", icon: "🏷️" },
+      { name: "Recruitment Calendar", href: "/recruiter/calendar", icon: "📅" },
+      { name: "Analytics", href: "/recruiter/analytics", icon: "📈" },
+      { name: "Real-Time Chat", href: "/chat", icon: "💬" }
     ];
   }
 

@@ -79,17 +79,25 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
             {/* Student Results */}
             {results.students?.length > 0 && (
               <div>
-                <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">👤 Candidates & Students</h4>
+                <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">👤 Student Candidates</h4>
                 <div className="space-y-1.5">
                   {results.students.map((item: any) => (
                     <Link
                       key={item.id}
                       href={item.url}
                       onClick={onClose}
-                      className="block p-3 rounded-xl bg-slate-950 hover:bg-slate-800/80 border border-slate-800/60 transition-all"
+                      className="block p-3 rounded-xl bg-slate-950 hover:bg-slate-800/80 border border-slate-800/60 transition-all space-y-1"
                     >
-                      <p className="font-bold text-white">{item.title}</p>
-                      <p className="text-[11px] text-slate-400">{item.subtitle}</p>
+                      <p className="font-bold text-white text-sm">{item.title}</p>
+                      <div className="flex flex-wrap gap-2 text-[11px]">
+                        <span className="text-emerald-400 font-mono font-semibold">
+                          E.No: {item.enrollment_number || "N/A"}
+                        </span>
+                        <span className="text-slate-400">|</span>
+                        <span className="text-slate-300 font-medium">
+                          College: {item.college_name || "TalentMatrix Institute"}
+                        </span>
+                      </div>
                     </Link>
                   ))}
                 </div>
