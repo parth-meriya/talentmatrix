@@ -393,7 +393,7 @@ export default function AdminInstitutesPage() {
                           <div className="text-slate-500 text-[11px]">Passout: {s.passing_year}</div>
                         </td>
                         <td className="py-3.5 px-4 text-slate-200 font-bold font-mono">
-                          {s.current_cgpa ? s.current_cgpa.toFixed(2) : "0.00"}
+                          {s.current_cgpa !== null && s.current_cgpa !== undefined ? s.current_cgpa.toFixed(2) : "—"}
                         </td>
                         <td className="py-3.5 px-4">
                           {s.profile_status === "approved" ? (

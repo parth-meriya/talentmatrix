@@ -425,11 +425,11 @@ def search_global_students(
 
     query = db.query(Student).join(User, Student.user_id == User.id).outerjoin(Institute, Student.institute_id == Institute.id)
 
-    # If user is an Institute Admin, scope search to their institute (unless specified by admin)
+    user_institute_id = None
     if current_user.role == "institute_admin":
         admin_prof = db.query(InstituteAdmin).filter(InstituteAdmin.user_id == current_user.id).first()
         if admin_prof:
-            query = query.filter(Student.institute_id == admin_prof.institute_id)
+            user_institute_id = admin_prof.institute_id
 
     if institute_id:
         query = query.filter(Student.institute_id == institute_id)
@@ -454,24 +454,43 @@ def search_global_students(
         u = db.query(User).filter(User.id == s.user_id).first()
         inst = db.query(Institute).filter(Institute.id == s.institute_id).first() if s.institute_id else None
 
-        result.append({
+        # Data Privacy Restriction: Full data only for Super Admin or Home Institute Admin
+        is_owner_or_superadmin = (current_user.role == "super_admin") or (user_institute_id and user_institute_id == s.institute_id)
+
+        student_data = {
             "student_id": s.id,
-            "user_id": s.user_id,
             "full_name": s.full_name,
             "enrollment_number": s.enrollment_number,
-            "roll_number": s.roll_number,
-            "email": u.email if u else "",
-            "branch": s.branch,
-            "passing_year": s.passing_year or s.graduation_year,
-            "current_cgpa": s.current_cgpa,
-            "profile_status": s.profile_status or "pending",
             "institute_id": inst.id if inst else None,
             "institute_name": inst.name if inst else "Unassigned College",
             "institute_code": inst.code if inst else (f"INST-{inst.id:03d}" if inst else "N/A"),
-            "institute_domain": inst.domain if inst else None,
             "institute_logo": inst.logo_url if inst else None,
-            "created_at": s.created_at.isoformat() if s.created_at else None,
-        })
+        }
+
+        if is_owner_or_superadmin:
+            student_data.update({
+                "user_id": s.user_id,
+                "roll_number": s.roll_number,
+                "email": u.email if u else "",
+                "branch": s.branch,
+                "passing_year": s.passing_year or s.graduation_year,
+                "current_cgpa": s.current_cgpa,
+                "profile_status": s.profile_status or "pending",
+                "institute_domain": inst.domain if inst else None,
+                "created_at": s.created_at.isoformat() if s.created_at else None,
+            })
+        else:
+            # Masked/restricted fields for cross-institute lookup privacy
+            student_data.update({
+                "roll_number": "Restricted",
+                "email": "• Protected (Cross-Institute Search) •",
+                "branch": s.branch or "Restricted",
+                "passing_year": s.passing_year or s.graduation_year,
+                "current_cgpa": None,
+                "profile_status": "Registered",
+            })
+
+        result.append(student_data)
 
     return {
         "query": q,
