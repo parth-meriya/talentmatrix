@@ -63,8 +63,10 @@ export default function SuperAdminLearningAnalyticsPage() {
         </div>
 
         <div className="bg-slate-900/60 border border-slate-800 p-6 rounded-3xl shadow-xl">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total XP Awarded</span>
-          <span className="text-3xl font-black text-amber-400 font-mono">{data?.total_xp_awarded || 0} XP</span>
+          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Platform Completion Rate</span>
+          <span className="text-3xl font-black text-amber-400 font-mono">
+            {data?.platform_total_learning_paths ? Math.round((data.platform_completed_learning_paths / data.platform_total_learning_paths) * 100) : 0}%
+          </span>
         </div>
       </div>
 

@@ -239,14 +239,11 @@ def complete_lesson_and_trigger_rules(db: Session, student_id: int, lesson_id: i
             db=db,
             user_id=student.user_id,
             title="🎯 Learning Lesson Completed!",
-            message=f"You earned +{xp_earned} XP for completing '{lesson.title}'. Keep up the streak!"
+            message=f"You successfully completed '{lesson.title}'. Great progress!"
         )
 
     return {
         "message": f"Lesson '{lesson.title}' completed successfully!",
-        "xp_earned": xp_earned,
-        "total_xp": gamification.xp_points,
-        "level": gamification.level,
         "module_completed": all_done,
         "next_module_unlocked": module_unlocked,
         "path_progress": path.progress_percentage
