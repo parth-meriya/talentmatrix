@@ -9,6 +9,31 @@ import os
 import app.models
 Base.metadata.create_all(bind=engine)
 
+def _run_auto_migrations():
+    """Applies schema migrations to ensure new security columns exist in database."""
+    try:
+        from sqlalchemy import text
+        with engine.connect() as conn:
+            cols = [
+                ("failed_login_attempts", "INTEGER DEFAULT 0"),
+                ("locked_until", "TIMESTAMP WITH TIME ZONE NULL"),
+                ("is_email_verified", "BOOLEAN DEFAULT TRUE"),
+                ("email_verification_token_hash", "VARCHAR NULL"),
+                ("password_reset_token_hash", "VARCHAR NULL"),
+                ("password_reset_expires_at", "TIMESTAMP WITH TIME ZONE NULL"),
+                ("password_changed_at", "TIMESTAMP WITH TIME ZONE NULL"),
+            ]
+            for col_name, col_type in cols:
+                try:
+                    conn.execute(text(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col_name} {col_type};"))
+                except Exception:
+                    pass
+            conn.commit()
+    except Exception as e:
+        print(f"Auto-migration log: {e}")
+
+_run_auto_migrations()
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
