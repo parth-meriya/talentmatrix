@@ -93,11 +93,13 @@ export default function AdminInstitutesPage() {
     }
   };
 
-  const handleSearchStudents = async (e?: React.FormEvent) => {
+  const handleSearchStudents = async (e?: React.FormEvent, customQuery?: string, customInstituteId?: number | "") => {
     if (e) e.preventDefault();
     setSearchingStudents(true);
     try {
-      const res = await api.searchGlobalStudents(searchQuery, selectedInstituteFilter ? Number(selectedInstituteFilter) : undefined);
+      const queryToUse = customQuery !== undefined ? customQuery : searchQuery;
+      const instFilterToUse = customInstituteId !== undefined ? customInstituteId : selectedInstituteFilter;
+      const res = await api.searchGlobalStudents(queryToUse, instFilterToUse ? Number(instFilterToUse) : undefined);
       setSearchResults(res.students || []);
       setTotalSearchResults(res.total_results || 0);
       setHasSearched(true);
@@ -108,6 +110,12 @@ export default function AdminInstitutesPage() {
       setSearchingStudents(false);
     }
   };
+
+  useEffect(() => {
+    if (activeTab === "student_search") {
+      handleSearchStudents(undefined, searchQuery, selectedInstituteFilter);
+    }
+  }, [activeTab]);
 
   const fetchData = async () => {
     try {
@@ -378,7 +386,7 @@ export default function AdminInstitutesPage() {
                   onClick={() => {
                     setSearchQuery("");
                     setSelectedInstituteFilter("");
-                    handleSearchStudents();
+                    handleSearchStudents(undefined, "", "");
                   }}
                   className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-all cursor-pointer"
                 >
@@ -409,9 +417,13 @@ export default function AdminInstitutesPage() {
               </div>
             </div>
 
-            {searchResults.length === 0 ? (
+            {searchingStudents ? (
+              <div className="text-center py-12 text-purple-400 text-sm font-semibold animate-pulse">
+                🔍 Searching across all registered colleges and campuses...
+              </div>
+            ) : searchResults.length === 0 ? (
               <div className="text-center py-12 text-slate-500 text-sm">
-                {hasSearched ? "No matching student records found across any college." : "Enter a student name, enrollment number, or college to search."}
+                No matching student records found.
               </div>
             ) : (
               <div className="overflow-x-auto">
