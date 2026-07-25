@@ -320,3 +320,87 @@ def reject_company_code(
     db.commit()
     return {"message": f"Company registration code '{c.code}' set to REJECTED.", "code_id": c.id}
 
+
+@router.post("/cleanup-duplicates")
+def cleanup_database_duplicates(
+    current_user: User = Depends(RoleChecker(["super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Scans the database and cleans up any existing duplicate skills, duplicate student records, or duplicate user accounts.
+    """
+    from app.models.student import Student, Skill
+    from app.models.company import JobApplication
+    from app.models.resume import Resume
+
+    # 1. Deduplicate Skills (Same student_id + same name)
+    all_skills = db.query(Skill).all()
+    seen_skills = set()
+    deleted_skills_count = 0
+
+    for skill in all_skills:
+        key = (skill.student_id, (skill.name or "").strip().lower())
+        if key in seen_skills:
+            db.delete(skill)
+            deleted_skills_count += 1
+        else:
+            seen_skills.add(key)
+
+    # 2. Deduplicate Students (Same enrollment_number)
+    students = db.query(Student).order_by(Student.id.asc()).all()
+    seen_enrollments = {}
+    deleted_students_count = 0
+
+    for student in students:
+        if not student.enrollment_number:
+            continue
+        en_key = student.enrollment_number.strip().lower()
+        if en_key in seen_enrollments:
+            original_student_id = seen_enrollments[en_key]
+            db.query(JobApplication).filter(JobApplication.student_id == student.id).update(
+                {JobApplication.student_id: original_student_id}, synchronize_session=False
+            )
+            db.query(Resume).filter(Resume.student_id == student.id).update(
+                {Resume.student_id: original_student_id}, synchronize_session=False
+            )
+            db.query(Skill).filter(Skill.student_id == student.id).update(
+                {Skill.student_id: original_student_id}, synchronize_session=False
+            )
+            db.delete(student)
+            deleted_students_count += 1
+        else:
+            seen_enrollments[en_key] = student.id
+
+    # 3. Deduplicate Users (Same email)
+    users = db.query(User).order_by(User.id.asc()).all()
+    seen_emails = {}
+    deleted_users_count = 0
+
+    for user in users:
+        if not user.email:
+            continue
+        email_key = user.email.strip().lower()
+        if email_key in seen_emails:
+            original_user_id = seen_emails[email_key]
+            st = db.query(Student).filter(Student.user_id == user.id).first()
+            if st:
+                orig_st = db.query(Student).filter(Student.user_id == original_user_id).first()
+                if not orig_st:
+                    st.user_id = original_user_id
+                else:
+                    db.delete(st)
+            db.delete(user)
+            deleted_users_count += 1
+        else:
+            seen_emails[email_key] = user.id
+
+    db.commit()
+
+    return {
+        "message": "Database duplicate cleanup completed successfully",
+        "deleted_skills_count": deleted_skills_count,
+        "deleted_student_profiles_count": deleted_students_count,
+        "deleted_user_accounts_count": deleted_users_count
+    }
+
+

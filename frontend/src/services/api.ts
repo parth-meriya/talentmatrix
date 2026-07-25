@@ -768,5 +768,10 @@ export const api = {
     const res = await axiosInstance.post(`admin/company-codes/${codeId}/reject`, { reason });
     return res.data;
   },
+
+  cleanupDuplicates: async () => {
+    const res = await axiosInstance.post("admin/cleanup-duplicates");
+    return res.data;
+  },
 };
 
