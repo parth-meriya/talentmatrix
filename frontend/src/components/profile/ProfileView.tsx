@@ -796,79 +796,48 @@ export default function ProfileView({ roleFilter }: ProfileViewProps) {
       {/* 4. SECURITY & SETTINGS TAB */}
       {activeTab === "security" && (
         <div className="space-y-8 max-w-4xl mx-auto">
-          {role === "student" ? (
-            <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-4 shadow-xl">
-              <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
-                <span className="text-2xl">🔒</span>
-                <div>
-                  <h3 className="text-base font-bold text-white">Password Management Restricted</h3>
-                  <p className="text-xs text-slate-400">Institutional Security & Credential Policy</p>
-                </div>
+          {/* Password Management — Admin-Delegated Only */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-4 shadow-xl">
+            <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
+              <span className="text-2xl">🔒</span>
+              <div>
+                <h3 className="text-base font-bold text-white">Password Management</h3>
+                <p className="text-xs text-slate-400">Institutional Security & Credential Policy</p>
               </div>
+            </div>
 
+            {role === "super_admin" ? (
+              <div className="p-5 bg-red-500/10 border border-red-500/30 rounded-2xl text-xs text-red-200 space-y-2">
+                <p className="font-bold flex items-center gap-2">
+                  <span>🛡️</span>
+                  <span>Super Admin password is protected at the infrastructure level.</span>
+                </p>
+                <p className="text-slate-300 leading-relaxed">
+                  For maximum security, the Super Admin password cannot be changed through the platform interface. If a password update is required, please contact the <strong className="text-red-300 font-mono font-bold">TalentMatrix Development Team</strong> directly for a secure credential reset procedure.
+                </p>
+              </div>
+            ) : role === "student" ? (
               <div className="p-5 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-xs text-amber-200 space-y-2">
                 <p className="font-bold flex items-center gap-2">
                   <span>⚠️</span>
                   <span>Students cannot change account passwords directly.</span>
                 </p>
                 <p className="text-slate-300 leading-relaxed">
-                  Student login credentials are strictly managed by your college/university Placement Cell. If you need to reset or change your account password, please contact your Institute Administrator.
+                  Student login credentials are strictly managed by your college/university Placement Cell. If you need to reset or change your account password, please contact your <strong className="text-amber-300 font-bold">Institute Administrator</strong>.
                 </p>
               </div>
-            </div>
-          ) : (
-            /* Password Change Form for Institute Admin / Super Admin */
-            <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-6">
-              <h3 className="text-lg font-bold text-white border-b border-slate-800 pb-4">
-                🔒 Change Account Password
-              </h3>
-
-              <form onSubmit={handlePasswordChange} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Current Password</label>
-                  <input
-                    type="password"
-                    value={passwordForm.current_password}
-                    onChange={(e) => setPasswordForm({ ...passwordForm, current_password: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
-                    required
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">New Password</label>
-                    <input
-                      type="password"
-                      value={passwordForm.new_password}
-                      onChange={(e) => setPasswordForm({ ...passwordForm, new_password: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Confirm New Password</label>
-                    <input
-                      type="password"
-                      value={passwordForm.confirm_password}
-                      onChange={(e) => setPasswordForm({ ...passwordForm, confirm_password: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={passwordLoading}
-                  className="px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer"
-                >
-                  {passwordLoading ? "Updating Password..." : "Update Password"}
-                </button>
-              </form>
-            </div>
-          )}
+            ) : (
+              <div className="p-5 bg-blue-500/10 border border-blue-500/30 rounded-2xl text-xs text-blue-200 space-y-2">
+                <p className="font-bold flex items-center gap-2">
+                  <span>🔑</span>
+                  <span>Password managed by platform administrator.</span>
+                </p>
+                <p className="text-slate-300 leading-relaxed">
+                  Your account credentials are managed by the <strong className="text-blue-300 font-bold">Super Admin</strong>. If you need a password change, please contact the platform administrator to update your credentials securely.
+                </p>
+              </div>
+            )}
+          </div>
 
           {/* Danger Zone: Account Deletion */}
           <div className="bg-red-950/20 border border-red-500/30 rounded-3xl p-6 md:p-8 space-y-4">

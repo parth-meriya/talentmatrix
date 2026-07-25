@@ -315,25 +315,28 @@ def change_password(
     db: Session = Depends(get_db)
 ):
     """
-    Changes user password after validating current password.
-    Students are restricted from changing their own password.
+    Password changes are NOT self-service. All passwords are admin-managed.
+    - Student passwords: managed by Institute Admin
+    - Institute Admin / Recruiter passwords: managed by Super Admin
+    - Super Admin password: requires development team intervention
     """
+    if current_user.role == "super_admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Super Admin password cannot be changed through the platform. Please contact the TalentMatrix development team for a secure credential update."
+        )
+
     if current_user.role == "student":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Students are not permitted to change passwords. Please contact your Institute Placement Cell administrator to request a password reset."
         )
 
-    if not verify_password(req.current_password, current_user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Current password verification failed. Please try again."
-        )
-
-    current_user.password_hash = hash_password(req.new_password)
-    db.commit()
-    log_user_activity(db, current_user.id, "PASSWORD_CHANGED", "User changed account security password.")
-    return {"message": "Password changed successfully."}
+    # Block all other roles (institute_admin, recruiter, recruiter_manager, company_hr)
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Password changes are managed by your platform administrator. Please contact the Super Admin to update your credentials."
+    )
 
 
 @router.delete("", response_model=Dict[str, Any])
