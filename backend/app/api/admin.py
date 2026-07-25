@@ -404,3 +404,80 @@ def cleanup_database_duplicates(
     }
 
 
+# ==========================================
+# GLOBAL CROSS-INSTITUTE STUDENT LOOKUP
+# ==========================================
+
+@router.get("/students/search")
+def search_global_students(
+    q: Optional[str] = None,
+    institute_id: Optional[int] = None,
+    current_user: User = Depends(RoleChecker(["super_admin", "institute_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Search students across any registered institute/college in the system by Name, Enrollment No, Roll No, Email, or College Name.
+    Returns complete student info along with their associated college name & institute code.
+    """
+    from app.models.student import Student
+    from app.models.institute import Institute, InstituteAdmin
+    from sqlalchemy import or_
+
+    query = db.query(Student).join(User, Student.user_id == User.id).outerjoin(Institute, Student.institute_id == Institute.id)
+
+    # If user is an Institute Admin, scope search to their institute (unless specified by admin)
+    if current_user.role == "institute_admin":
+        admin_prof = db.query(InstituteAdmin).filter(InstituteAdmin.user_id == current_user.id).first()
+        if admin_prof:
+            query = query.filter(Student.institute_id == admin_prof.institute_id)
+
+    if institute_id:
+        query = query.filter(Student.institute_id == institute_id)
+
+    if q and q.strip():
+        search_term = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                Student.full_name.ilike(search_term),
+                Student.enrollment_number.ilike(search_term),
+                Student.roll_number.ilike(search_term),
+                User.email.ilike(search_term),
+                Institute.name.ilike(search_term),
+                Institute.code.ilike(search_term),
+            )
+        )
+
+    students = query.order_by(Student.full_name.asc()).limit(100).all()
+
+    result = []
+    for s in students:
+        u = db.query(User).filter(User.id == s.user_id).first()
+        inst = db.query(Institute).filter(Institute.id == s.institute_id).first() if s.institute_id else None
+
+        result.append({
+            "student_id": s.id,
+            "user_id": s.user_id,
+            "full_name": s.full_name,
+            "enrollment_number": s.enrollment_number,
+            "roll_number": s.roll_number,
+            "email": u.email if u else "",
+            "branch": s.branch,
+            "passing_year": s.passing_year or s.graduation_year,
+            "current_cgpa": s.current_cgpa,
+            "profile_status": s.profile_status or "pending",
+            "institute_id": inst.id if inst else None,
+            "institute_name": inst.name if inst else "Unassigned College",
+            "institute_code": inst.code if inst else (f"INST-{inst.id:03d}" if inst else "N/A"),
+            "institute_domain": inst.domain if inst else None,
+            "institute_logo": inst.logo_url if inst else None,
+            "created_at": s.created_at.isoformat() if s.created_at else None,
+        })
+
+    return {
+        "query": q,
+        "total_results": len(result),
+        "students": result
+    }
+
+
+

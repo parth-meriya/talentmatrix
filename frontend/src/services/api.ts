@@ -773,5 +773,15 @@ export const api = {
     const res = await axiosInstance.post("admin/cleanup-duplicates");
     return res.data;
   },
+
+  searchGlobalStudents: async (query?: string, instituteId?: number) => {
+    let url = "admin/students/search";
+    const params = new URLSearchParams();
+    if (query) params.append("q", query);
+    if (instituteId) params.append("institute_id", instituteId.toString());
+    if (params.toString()) url += `?${params.toString()}`;
+    const res = await axiosInstance.get(url);
+    return res.data;
+  },
 };
 

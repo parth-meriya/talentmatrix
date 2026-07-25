@@ -7,10 +7,18 @@ import WeakSkillClusters from "@/components/WeakSkillClusters";
 
 export default function AdminInstitutesPage() {
   const { token } = useAuth();
-  const [activeTab, setActiveTab] = useState<"institutes" | "company_codes">("institutes");
+  const [activeTab, setActiveTab] = useState<"institutes" | "company_codes" | "student_search">("institutes");
   const [institutes, setInstitutes] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  // Global Student Search State
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedInstituteFilter, setSelectedInstituteFilter] = useState<number | "">("");
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [totalSearchResults, setTotalSearchResults] = useState(0);
+  const [searchingStudents, setSearchingStudents] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
 
   // Company Codes State
   const [companyCodes, setCompanyCodes] = useState<any[]>([]);
@@ -28,6 +36,22 @@ export default function AdminInstitutesPage() {
   const [adminPassword, setAdminPassword] = useState("");
   const [adminName, setAdminName] = useState("");
   const [uploadingLogoId, setUploadingLogoId] = useState<number | null>(null);
+
+  const handleSearchStudents = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setSearchingStudents(true);
+    try {
+      const res = await api.searchGlobalStudents(searchQuery, selectedInstituteFilter ? Number(selectedInstituteFilter) : undefined);
+      setSearchResults(res.students || []);
+      setTotalSearchResults(res.total_results || 0);
+      setHasSearched(true);
+    } catch (err: any) {
+      console.error("Student search error:", err);
+      alert(err.message || "Failed to execute student lookup.");
+    } finally {
+      setSearchingStudents(false);
+    }
+  };
 
   const fetchData = async () => {
     try {
@@ -201,6 +225,19 @@ export default function AdminInstitutesPage() {
             </span>
           )}
         </button>
+        <button
+          onClick={() => {
+            setActiveTab("student_search");
+            if (!hasSearched) handleSearchStudents();
+          }}
+          className={`px-5 py-2.5 rounded-lg transition-all cursor-pointer flex items-center gap-2 ${
+            activeTab === "student_search"
+              ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-md"
+              : "text-slate-400 hover:text-white"
+          }`}
+        >
+          🔍 Search Student Across Colleges
+        </button>
       </div>
 
       {/* Stats Overview */}
@@ -224,6 +261,164 @@ export default function AdminInstitutesPage() {
           </p>
         </div>
       </div>
+
+      {/* TAB 3: GLOBAL STUDENT & CAMPUS LOOKUP */}
+      {activeTab === "student_search" && (
+        <div className="space-y-8">
+          {/* Global Search Bar Card */}
+          <div className="bg-slate-900 border border-purple-500/30 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+            <div className="absolute -top-12 -right-12 w-48 h-48 bg-purple-500/10 rounded-full blur-2xl pointer-events-none" />
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                  🔍 Global Cross-College Student Lookup
+                  <span className="text-xs bg-purple-500/20 text-purple-300 px-2.5 py-0.5 rounded-full border border-purple-500/30 font-mono font-bold">
+                    All Registered Institutes
+                  </span>
+                </h2>
+                <p className="text-slate-400 text-xs mt-1">
+                  Search any student across all registered colleges by Name, Enrollment No, Roll No, Email, or College Name.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSearchStudents} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+              <div className="md:col-span-2">
+                <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1.5">
+                  Search Query (Student Name / Enrollment / Roll / Email / College Name)
+                </label>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="e.g. Aarav Patel, EN101, svit.edu, or Silicon Valley Institute"
+                  className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-purple-500 transition-all placeholder-slate-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1.5">
+                  Filter by Specific College
+                </label>
+                <select
+                  value={selectedInstituteFilter}
+                  onChange={(e) => setSelectedInstituteFilter(e.target.value ? Number(e.target.value) : "")}
+                  className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-purple-500 transition-all cursor-pointer"
+                >
+                  <option value="">All Colleges / Campuses</option>
+                  {institutes.map((inst) => (
+                    <option key={inst.id} value={inst.id}>
+                      {inst.name} ({inst.code || `INST-${String(inst.id).padStart(3, '0')}`})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="md:col-span-3 flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSelectedInstituteFilter("");
+                    handleSearchStudents();
+                  }}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-all cursor-pointer"
+                >
+                  Reset Filters
+                </button>
+                <button
+                  type="submit"
+                  disabled={searchingStudents}
+                  className="px-6 py-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold rounded-xl text-xs shadow-lg transition-all disabled:opacity-50 cursor-pointer flex items-center gap-2"
+                >
+                  {searchingStudents ? "Searching Across System..." : "🔍 Search Students"}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Search Results Table */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+            <div className="flex justify-between items-center mb-5">
+              <div>
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  Search Results
+                  <span className="text-xs bg-slate-800 text-purple-400 font-mono px-2.5 py-0.5 rounded-full font-bold">
+                    {totalSearchResults} Found
+                  </span>
+                </h3>
+                <p className="text-slate-400 text-xs mt-0.5">Identified student records and their associated college tenancies.</p>
+              </div>
+            </div>
+
+            {searchResults.length === 0 ? (
+              <div className="text-center py-12 text-slate-500 text-sm">
+                {hasSearched ? "No matching student records found across any college." : "Enter a student name, enrollment number, or college to search."}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-800 text-slate-400 uppercase font-bold tracking-wider">
+                      <th className="py-3 px-4">Student Candidate</th>
+                      <th className="py-3 px-4">Enrollment / Roll No</th>
+                      <th className="py-3 px-4">🏫 Enrolled College & Code</th>
+                      <th className="py-3 px-4">Branch / Passing Year</th>
+                      <th className="py-3 px-4">CGPA</th>
+                      <th className="py-3 px-4">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {searchResults.map((s) => (
+                      <tr key={s.student_id} className="hover:bg-slate-800/40 transition-all">
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-white text-sm">{s.full_name}</div>
+                          <div className="text-slate-400 text-[11px] font-mono">{s.email}</div>
+                        </td>
+                        <td className="py-3.5 px-4 font-mono">
+                          <div className="text-emerald-400 font-bold">{s.enrollment_number}</div>
+                          {s.roll_number && <div className="text-slate-400 text-[11px]">Roll: {s.roll_number}</div>}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-2">
+                            <span className="text-base">🏫</span>
+                            <div>
+                              <div className="text-purple-300 font-extrabold">{s.institute_name}</div>
+                              <div className="text-slate-400 text-[11px] font-mono">Code: {s.institute_code}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-300">
+                          <div>{s.branch || "General"}</div>
+                          <div className="text-slate-500 text-[11px]">Passout: {s.passing_year}</div>
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-200 font-bold font-mono">
+                          {s.current_cgpa ? s.current_cgpa.toFixed(2) : "0.00"}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          {s.profile_status === "approved" ? (
+                            <span className="px-2.5 py-1 bg-emerald-600 text-white rounded-full text-[10px] font-bold">
+                              APPROVED ✓
+                            </span>
+                          ) : s.profile_status === "pending" ? (
+                            <span className="px-2.5 py-1 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-full text-[10px] font-bold">
+                              PENDING REVIEW
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 bg-slate-800 text-slate-300 rounded-full text-[10px]">
+                              {s.profile_status || "Registered"}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* TAB 2: COMPANY REGISTRATION CODES & APPROVALS */}
       {activeTab === "company_codes" && (
