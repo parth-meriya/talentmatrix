@@ -20,7 +20,7 @@ app = FastAPI(
 from app.core.security_headers import OWASPSecurityHeadersMiddleware
 app.add_middleware(OWASPSecurityHeadersMiddleware)
 
-# CORS Policy configuration
+# CORS Policy configuration (Must wrap all middleware responses)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

@@ -88,12 +88,11 @@ axiosInstance.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
     
-    // Auto-retry network errors or Render spin-down 502/503/504 responses up to 4 times
-    if (originalRequest && (!error.response || [502, 503, 504].includes(error.response.status))) {
+    // Auto-retry server cold-start gateway errors (502, 503, 504) up to 2 times
+    if (originalRequest && error.response && [502, 503, 504].includes(error.response.status)) {
       originalRequest._retryCount = (originalRequest._retryCount || 0) + 1;
-      if (originalRequest._retryCount <= 4) {
-        const delay = originalRequest._retryCount * 2500;
-        await new Promise((resolve) => setTimeout(resolve, delay));
+      if (originalRequest._retryCount <= 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
         return axiosInstance(originalRequest);
       }
     }
