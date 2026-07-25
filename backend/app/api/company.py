@@ -573,10 +573,13 @@ def apply_to_job(
 
 @router.get("/public/my-applications")
 def get_my_job_applications(
-    current_user: User = Depends(RoleChecker(["student"])),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Get all job applications for the current student."""
+    if current_user.role != "student":
+        return []
+        
     student = db.query(Student).filter(Student.user_id == current_user.id).first()
     if not student:
         return []

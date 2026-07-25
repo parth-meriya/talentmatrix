@@ -162,6 +162,31 @@ axiosInstance.interceptors.response.use(
         return Promise.reject(refreshError);
       }
     }
+
+    // Intercept 403 Forbidden role mismatch errors: Redirect user to their valid role home page
+    if (error.response?.status === 403 && typeof window !== "undefined") {
+      const detailMsg = error.response.data?.detail || "";
+      if (typeof detailMsg === "string" && detailMsg.includes("Permission denied. Requires role in:")) {
+        const storedUser = localStorage.getItem("tm_user");
+        if (storedUser) {
+          try {
+            const u = JSON.parse(storedUser);
+            const path = window.location.pathname;
+            if (u.role === "student" && !path.startsWith("/student")) {
+              window.location.href = "/student";
+            } else if (u.role === "recruiter" && !path.startsWith("/recruiter")) {
+              window.location.href = "/recruiter";
+            } else if (u.role === "institute_admin" && !path.startsWith("/institute")) {
+              window.location.href = "/institute";
+            } else if (u.role === "super_admin" && !path.startsWith("/admin")) {
+              window.location.href = "/admin";
+            }
+          } catch (e) {
+            // Ignore parse error
+          }
+        }
+      }
+    }
     
     // Parse error response payload cleanly
     let detail = "Unable to connect to server. Please verify backend server is active.";

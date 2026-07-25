@@ -13,10 +13,33 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.push("/login");
+    if (!loading) {
+      if (!user) {
+        router.push("/login");
+        return;
+      }
+
+      // Role-based route protection: Redirect users trying to access another role's dashboard routes
+      const role = user.role;
+      if (pathname.startsWith("/student") && role !== "student") {
+        if (role === "recruiter") router.push("/recruiter");
+        else if (role === "institute_admin") router.push("/institute");
+        else if (role === "super_admin") router.push("/admin");
+      } else if (pathname.startsWith("/recruiter") && role !== "recruiter") {
+        if (role === "student") router.push("/student");
+        else if (role === "institute_admin") router.push("/institute");
+        else if (role === "super_admin") router.push("/admin");
+      } else if (pathname.startsWith("/institute") && role !== "institute_admin") {
+        if (role === "student") router.push("/student");
+        else if (role === "recruiter") router.push("/recruiter");
+        else if (role === "super_admin") router.push("/admin");
+      } else if (pathname.startsWith("/admin") && role !== "super_admin") {
+        if (role === "student") router.push("/student");
+        else if (role === "recruiter") router.push("/recruiter");
+        else if (role === "institute_admin") router.push("/institute");
+      }
     }
-  }, [user, loading, router]);
+  }, [user, loading, pathname, router]);
 
   if (loading || !user) {
     return (
