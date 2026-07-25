@@ -42,7 +42,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       { name: "My Overview", href: "/student", icon: "📊" },
       { name: "🤖 AI Career Coach", href: "/student/coach", icon: "🤖" },
       { name: "🗺️ Learning Roadmap", href: "/student/roadmap", icon: "🗺️" },
-      { name: "🏆 XP & Leaderboard", href: "/student/gamification", icon: "🏆" },
       { name: "Placement Drives", href: "/student/placements", icon: "💼" },
       { name: "🏢 Job Opportunities", href: "/student/jobs", icon: "🏢" },
       { name: "Resume Analyzer", href: "/student/resume", icon: "📄" },
