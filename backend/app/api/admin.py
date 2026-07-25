@@ -549,7 +549,7 @@ def search_global_students(
     from app.models.institute import Institute, InstituteAdmin
     from sqlalchemy import or_
 
-    query = db.query(Student).join(User, Student.user_id == User.id).outerjoin(Institute, Student.institute_id == Institute.id)
+    query = db.query(Student).outerjoin(User, Student.user_id == User.id).outerjoin(Institute, Student.institute_id == Institute.id)
 
     user_institute_id = None
     if current_user.role == "institute_admin":
@@ -567,6 +567,9 @@ def search_global_students(
                 Student.full_name.ilike(search_term),
                 Student.enrollment_number.ilike(search_term),
                 Student.roll_number.ilike(search_term),
+                Student.branch.ilike(search_term),
+                Student.course.ilike(search_term),
+                Student.phone_number.ilike(search_term),
                 User.email.ilike(search_term),
                 Institute.name.ilike(search_term),
                 Institute.code.ilike(search_term),
