@@ -788,5 +788,118 @@ export const api = {
     const res = await axiosInstance.put(`admin/institutes/${instituteId}`, data);
     return res.data;
   },
+
+  // ==========================================
+  // Modules 19-33 Enterprise API Extensions
+  // ==========================================
+  getCompanyAIDashboard: async () => {
+    const res = await axiosInstance.get("companies/ai-dashboard");
+    return res.data;
+  },
+
+  askAIRecruiterAssistant: async (query: string, jobPostId?: number) => {
+    const res = await axiosInstance.post("companies/ai-assistant/chat", { query, job_post_id: jobPostId });
+    return res.data;
+  },
+
+  compareCandidates: async (studentIds: number[], jobPostId?: number) => {
+    const res = await axiosInstance.post("companies/candidates/compare", { student_ids: studentIds, job_post_id: jobPostId });
+    return res.data;
+  },
+
+  getCompanyDocuments: async () => {
+    const res = await axiosInstance.get("companies/documents");
+    return res.data;
+  },
+
+  uploadCompanyDocument: async (data: any) => {
+    const res = await axiosInstance.post("companies/documents", data);
+    return res.data;
+  },
+
+  getCompanyTalentPools: async () => {
+    const res = await axiosInstance.get("companies/talent-pools");
+    return res.data;
+  },
+
+  createTalentPool: async (data: any) => {
+    const res = await axiosInstance.post("companies/talent-pools", data);
+    return res.data;
+  },
+
+  submitInterviewFeedback: async (data: any) => {
+    const res = await axiosInstance.post("companies/interviews/feedback", data);
+    return res.data;
+  },
+
+  getRecruitmentEvents: async () => {
+    const res = await axiosInstance.get("companies/calendar/events");
+    return res.data;
+  },
+
+  createRecruitmentEvent: async (data: any) => {
+    const res = await axiosInstance.post("companies/calendar/events", data);
+    return res.data;
+  },
+
+  getChatConversations: async () => {
+    const res = await axiosInstance.get("chat/conversations");
+    return res.data;
+  },
+
+  getChatMessages: async (partnerUserId: number) => {
+    const res = await axiosInstance.get(`chat/messages/${partnerUserId}`);
+    return res.data;
+  },
+
+  sendChatMessage: async (data: { receiver_user_id: number; message_text: string; attachment_url?: string; attachment_type?: string }) => {
+    const res = await axiosInstance.post("chat/send", data);
+    return res.data;
+  },
+
+  issueDigitalOffer: async (data: any) => {
+    const res = await axiosInstance.post("offers/issue", data);
+    return res.data;
+  },
+
+  getStudentOffers: async () => {
+    const res = await axiosInstance.get("offers/student");
+    return res.data;
+  },
+
+  respondToOffer: async (offerId: number, action: "accept" | "reject", rejectionReason?: string) => {
+    const res = await axiosInstance.put(`offers/${offerId}/respond`, { action, rejection_reason: rejectionReason });
+    return res.data;
+  },
+
+  getFraudRiskLogs: async () => {
+    const res = await axiosInstance.get("admin/fraud-detection/logs");
+    return res.data;
+  },
+
+  scanStudentFraud: async (studentId: number) => {
+    const res = await axiosInstance.post(`admin/fraud-detection/scan/${studentId}`);
+    return res.data;
+  },
+
+  resolveFraudFlag: async (logId: number, notes?: string) => {
+    const res = await axiosInstance.put(`admin/fraud-detection/resolve/${logId}`, { resolution_notes: notes });
+    return res.data;
+  },
+
+  getGlobalSearchResults: async (query: string) => {
+    const res = await axiosInstance.get(`search/global?q=${encodeURIComponent(query)}`);
+    return res.data;
+  },
+
+  getSystemAuditLogs: async (action?: string, userRole?: string) => {
+    let url = "admin/audit-logs/system";
+    const params = new URLSearchParams();
+    if (action) params.append("action", action);
+    if (userRole) params.append("user_role", userRole);
+    if (params.toString()) url += `?${params.toString()}`;
+    const res = await axiosInstance.get(url);
+    return res.data;
+  },
 };
 

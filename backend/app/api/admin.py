@@ -628,4 +628,49 @@ def search_global_students(
     }
 
 
+# ==========================================
+# MODULE 32: SYSTEM AUDIT LOGS
+# ==========================================
+
+@router.get("/audit-logs/system")
+def get_system_audit_logs(
+    action: Optional[str] = None,
+    user_role: Optional[str] = None,
+    limit: int = 100,
+    current_user: User = Depends(RoleChecker(["super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """
+    Module 32 System Audit: Track every action (Who, When, What, Old Value, New Value, IP, Browser, Device).
+    """
+    from app.models.enterprise import SystemAuditLog
+
+    query = db.query(SystemAuditLog)
+    if action:
+        query = query.filter(SystemAuditLog.action.ilike(f"%{action}%"))
+    if user_role:
+        query = query.filter(SystemAuditLog.user_role == user_role)
+
+    logs = query.order_by(SystemAuditLog.timestamp.desc()).limit(limit).all()
+    return logs
+
+
+@router.get("/audit-logs/export")
+def export_system_audit_logs(
+    current_user: User = Depends(RoleChecker(["super_admin"])),
+    db: Session = Depends(get_db)
+):
+    from app.models.enterprise import SystemAuditLog
+    from fastapi import Response
+
+    logs = db.query(SystemAuditLog).order_by(SystemAuditLog.timestamp.desc()).limit(500).all()
+    csv_lines = ["ID,User Email,User Role,Action,Resource Type,Resource ID,IP Address,Timestamp"]
+    for l in logs:
+        csv_lines.append(f"{l.id},{l.user_email},{l.user_role},{l.action},{l.resource_type},{l.resource_id},{l.ip_address},{l.timestamp}")
+
+    csv_data = "\n".join(csv_lines)
+    return Response(content=csv_data, media_type="text/csv", headers={"Content-Disposition": "attachment; filename=system_audit_logs.csv"})
+
+
+
 

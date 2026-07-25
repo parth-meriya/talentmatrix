@@ -6,37 +6,20 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { getImageUrl } from "@/services/api";
 
+import GlobalSearchModal from "@/components/GlobalSearchModal";
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     if (!loading) {
       if (!user) {
         router.push("/login");
         return;
-      }
-
-      // Role-based route protection: Redirect users trying to access another role's dashboard routes
-      const role = user.role;
-      if (pathname.startsWith("/student") && role !== "student") {
-        if (role === "recruiter") router.push("/recruiter");
-        else if (role === "institute_admin") router.push("/institute");
-        else if (role === "super_admin") router.push("/admin");
-      } else if (pathname.startsWith("/recruiter") && role !== "recruiter") {
-        if (role === "student") router.push("/student");
-        else if (role === "institute_admin") router.push("/institute");
-        else if (role === "super_admin") router.push("/admin");
-      } else if (pathname.startsWith("/institute") && role !== "institute_admin") {
-        if (role === "student") router.push("/student");
-        else if (role === "recruiter") router.push("/recruiter");
-        else if (role === "super_admin") router.push("/admin");
-      } else if (pathname.startsWith("/admin") && role !== "super_admin") {
-        if (role === "student") router.push("/student");
-        else if (role === "recruiter") router.push("/recruiter");
-        else if (role === "institute_admin") router.push("/institute");
       }
     }
   }, [user, loading, pathname, router]);
@@ -63,7 +46,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       { name: "Placement Drives", href: "/student/placements", icon: "💼" },
       { name: "🏢 Job Opportunities", href: "/student/jobs", icon: "🏢" },
       { name: "Resume Analyzer", href: "/student/resume", icon: "📄" },
-      { name: "Practice Tests", href: "/student/tests", icon: "📝" }
+      { name: "Practice Tests", href: "/student/tests", icon: "📝" },
+      { name: "💬 Real-Time Chat", href: "/chat", icon: "💬" }
     ];
   } else if (user.role === "institute_admin") {
     profileHref = "/institute/profile";
@@ -74,21 +58,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       { name: "Pending Profiles", href: "/institute/students/pending", icon: "🕒" },
       { name: "Resume Reviews", href: "/institute/resumes", icon: "📄" },
       { name: "Manage Students", href: "/institute/students", icon: "👥" },
-      { name: "Assessments", href: "/institute/assessments", icon: "⚙️" }
+      { name: "Assessments", href: "/institute/assessments", icon: "⚙️" },
+      { name: "💬 Real-Time Chat", href: "/chat", icon: "💬" }
     ];
   } else if (user.role === "super_admin") {
     profileHref = "/admin/profile";
     navItems = [
       { name: "Manage Institutes", href: "/admin", icon: "🏫" },
       { name: "⚡ Learning Analytics", href: "/admin/analytics/learning", icon: "⚡" },
-      { name: "Audit Logs", href: "/admin/logs", icon: "📋" }
+      { name: "🛡️ AI Fraud Detection", href: "/admin/fraud-detection", icon: "🛡️" },
+      { name: "Audit Logs", href: "/admin/logs", icon: "📋" },
+      { name: "💬 Real-Time Chat", href: "/chat", icon: "💬" }
     ];
   } else if (user.role === "recruiter") {
     profileHref = "/recruiter/profile";
     navItems = [
       { name: "Recruiter Dashboard", href: "/recruiter", icon: "📊" },
+      { name: "🤖 AI Hiring Dashboard", href: "/recruiter/ai-dashboard", icon: "🤖" },
+      { name: "🤖 AI Recruiter Assistant", href: "/recruiter/assistant", icon: "🤖" },
+      { name: "⚖️ Candidate Compare", href: "/recruiter/candidates/compare", icon: "⚖️" },
       { name: "💼 Job Posts", href: "/recruiter/jobs", icon: "💼" },
-      { name: "📈 Analytics", href: "/recruiter/analytics", icon: "📈" }
+      { name: "📁 Company Documents", href: "/recruiter/documents", icon: "📁" },
+      { name: "🏷️ Talent Pools", href: "/recruiter/talent-pools", icon: "🏷️" },
+      { name: "📅 Recruitment Calendar", href: "/recruiter/calendar", icon: "📅" },
+      { name: "📈 Analytics", href: "/recruiter/analytics", icon: "📈" },
+      { name: "💬 Real-Time Chat", href: "/chat", icon: "💬" }
     ];
   }
 
@@ -96,6 +90,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex h-screen bg-slate-950 text-slate-100 overflow-hidden font-sans">
+      <GlobalSearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
       
       {/* Sidebar for Desktop */}
       <aside className="hidden md:flex md:w-64 md:flex-col bg-slate-900 border-r border-slate-800">
@@ -184,6 +179,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </span>
 
           <div className="flex items-center gap-4">
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="hidden md:flex items-center gap-2 bg-slate-950 hover:bg-slate-800 border border-slate-800 px-3.5 py-1.5 rounded-xl text-xs text-slate-400 hover:text-white transition-all cursor-pointer"
+            >
+              <span>🔍</span> Search <span className="text-[10px] bg-slate-800 px-1.5 py-0.5 rounded text-slate-300 font-mono">Ctrl+K</span>
+            </button>
             <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
             <span className="text-[10px] uppercase font-bold text-slate-400 tracking-widest hidden md:inline">
               TalentMatrix Core Online
