@@ -124,7 +124,7 @@ def generate_match_breakdown(db: Session, student: Student, job: JobPost) -> Dic
 
     # Get assessment scores
     scores = db.query(Score).filter(Score.student_id == student.id).all()
-    avg_assessment = sum(s.score for s in scores) / len(scores) if scores else 0
+    avg_assessment = sum(getattr(s, 'marks_obtained', getattr(s, 'score', 0)) for s in scores) / len(scores) if scores else 0
 
     # Build AI prompt
     prompt = f"""Analyze the candidate-job match and return a JSON object with these exact fields:

@@ -100,7 +100,7 @@ def get_profile(
             statistics = {
                 "total_assessments_taken": len(scores),
                 "resumes_uploaded": len(resumes),
-                "average_assessment_score": round(sum(s.score for s in scores) / len(scores), 1) if scores else 0.0,
+                "average_assessment_score": round(sum(getattr(s, 'marks_obtained', getattr(s, 'score', 0.0)) for s in scores) / len(scores), 1) if scores else 0.0,
                 "profile_completeness_pct": 92 if (student.linkedin_url or student.github_url) else 80
             }
 
