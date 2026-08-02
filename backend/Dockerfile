@@ -7,12 +7,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Flexibly copy requirements.txt whether context is root or backend/
-COPY . .
-RUN if [ -f backend/requirements.txt ]; then \
-        cp backend/requirements.txt /build/requirements.txt; \
+# Wildcard copy handles both root context and backend/ context without failing
+COPY requirements.txt* ./
+COPY backend/requirements.txt* ./
+RUN if [ -f requirements.txt ]; then \
+        pip install --no-cache-dir --user -r requirements.txt; \
+    else \
+        pip install --no-cache-dir --user -r backend/requirements.txt; \
     fi
-RUN pip install --no-cache-dir --user -r /build/requirements.txt
 
 # Stage 2: Production runtime environment
 FROM python:3.12-slim
@@ -26,7 +28,6 @@ COPY --from=builder /root/.local /root/.local
 ENV PATH=/root/.local/bin:$PATH
 ENV PYTHONPATH=/app/backend
 
-# Copy source code flexibly whether context is root or backend/
 COPY . /app/temp
 RUN if [ -d /app/temp/backend ]; then \
         cp -r /app/temp/backend/* /app/backend/ && rm -rf /app/temp; \
