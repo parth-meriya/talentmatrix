@@ -7,8 +7,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY backend/requirements.txt requirements.txt
-RUN pip install --no-cache-dir --user -r requirements.txt
+# Flexibly copy requirements.txt whether context is root or backend/
+COPY . .
+RUN if [ -f backend/requirements.txt ]; then \
+        cp backend/requirements.txt /build/requirements.txt; \
+    fi
+RUN pip install --no-cache-dir --user -r /build/requirements.txt
 
 # Stage 2: Production runtime environment
 FROM python:3.12-slim
@@ -22,7 +26,13 @@ COPY --from=builder /root/.local /root/.local
 ENV PATH=/root/.local/bin:$PATH
 ENV PYTHONPATH=/app/backend
 
-COPY backend /app/backend
+# Copy source code flexibly whether context is root or backend/
+COPY . /app/temp
+RUN if [ -d /app/temp/backend ]; then \
+        cp -r /app/temp/backend/* /app/backend/ && rm -rf /app/temp; \
+    else \
+        cp -r /app/temp/* /app/backend/ && rm -rf /app/temp; \
+    fi
 
 EXPOSE 8000
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
