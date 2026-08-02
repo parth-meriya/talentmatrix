@@ -34,6 +34,103 @@ def _run_auto_migrations():
 
 _run_auto_migrations()
 
+def _seed_initial_data():
+    """Seeds default admin, institute, and student accounts if database is empty."""
+    try:
+        from app.database.connection import SessionLocal
+        from app.models.user import User
+        from app.models.institute import Institute, InstituteAdmin
+        from app.models.student import Student, Department
+        from app.auth.security import hash_password
+
+        db = SessionLocal()
+        try:
+            admin_user = db.query(User).filter(User.role == "super_admin").first()
+            if not admin_user:
+                # 1. Super Admin
+                super_admin = User(
+                    email="admin@talentmatrix.com",
+                    password_hash=hash_password("password123"),
+                    role="super_admin"
+                )
+                db.add(super_admin)
+
+                # 2. Institute & Admin
+                inst = db.query(Institute).filter(Institute.name == "Institute of Technology").first()
+                if not inst:
+                    inst = Institute(name="Institute of Technology", domain="technology.edu", address="100 Innovation Way", code="TECH-01")
+                    db.add(inst)
+                    db.commit()
+                    db.refresh(inst)
+
+                inst_user = db.query(User).filter(User.email == "inst_admin@technology.edu").first()
+                if not inst_user:
+                    inst_user = User(
+                        email="inst_admin@technology.edu",
+                        password_hash=hash_password("password123"),
+                        role="institute_admin"
+                    )
+                    db.add(inst_user)
+                    db.commit()
+                    db.refresh(inst_user)
+
+                    admin_profile = InstituteAdmin(
+                        user_id=inst_user.id,
+                        institute_id=inst.id,
+                        full_name="Dr. Richard Feynman",
+                        designation="Dean of Academic Affairs",
+                        employee_id="EMP-1001"
+                    )
+                    db.add(admin_profile)
+
+                # 3. Department
+                dept = db.query(Department).filter(Department.institute_id == inst.id).first()
+                if not dept:
+                    dept = Department(institute_id=inst.id, name="Computer Science & Engineering")
+                    db.add(dept)
+                    db.commit()
+                    db.refresh(dept)
+
+                # 4. Student Candidate
+                student_user = db.query(User).filter(User.email == "student1@technology.edu").first()
+                if not student_user:
+                    student_user = User(
+                        email="student1@technology.edu",
+                        password_hash=hash_password("password123"),
+                        role="student"
+                    )
+                    db.add(student_user)
+                    db.commit()
+                    db.refresh(student_user)
+
+                    student = Student(
+                        user_id=student_user.id,
+                        institute_id=inst.id,
+                        department_id=dept.id,
+                        enrollment_number="EN101",
+                        student_id_number="STU-2026-01",
+                        full_name="Albert Einstein",
+                        current_cgpa=8.9,
+                        course="B.Tech Computer Science",
+                        semester="6th Semester",
+                        graduation_year=2026,
+                        profile_status="approved",
+                        is_active=True
+                    )
+                    db.add(student)
+
+                db.commit()
+                print("Initial seed data populated successfully!")
+        except Exception as seed_err:
+            print(f"Seed data log: {seed_err}")
+            db.rollback()
+        finally:
+            db.close()
+    except Exception as e:
+        print(f"Auto-seed exception: {e}")
+
+_seed_initial_data()
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
