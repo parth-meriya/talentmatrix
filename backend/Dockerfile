@@ -7,12 +7,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Wildcard copy handles both root context and backend/ context without failing
-COPY requirements.txt* ./
-COPY backend/requirements.txt* ./
+COPY . .
 RUN if [ -f requirements.txt ]; then \
         pip install --no-cache-dir --user -r requirements.txt; \
-    else \
+    elif [ -f backend/requirements.txt ]; then \
         pip install --no-cache-dir --user -r backend/requirements.txt; \
     fi
 
