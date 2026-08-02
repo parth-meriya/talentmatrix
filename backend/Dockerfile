@@ -36,4 +36,4 @@ WORKDIR /app
 ENV PYTHONPATH=/app
 
 EXPOSE 8000
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["python", "-c", "import os, uvicorn; raw=os.getenv('PORT','8000'); port=int(raw) if raw.isdigit() else 8000; uvicorn.run('app.main:app', host='0.0.0.0', port=port)"]
