@@ -202,6 +202,8 @@ axiosInstance.interceptors.response.use(
       } else {
         detail = JSON.stringify(d);
       }
+    } else if (error.response?.data?.message) {
+      detail = error.response.data.message;
     } else if (error.message) {
       detail = error.message;
     }

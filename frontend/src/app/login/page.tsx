@@ -68,11 +68,11 @@ export default function LoginPage() {
         return;
       }
 
-      if (isStudent) {
-        await login({ enrollment_number: identifier, password });
-      } else {
-        await login({ email: identifier, password });
-      }
+      await login({
+        email: identifier.trim(),
+        enrollment_number: identifier.trim(),
+        password: password.trim()
+      });
     } catch (err: any) {
       setError(err.message || "Authentication failed. Check credentials.");
     } finally {
