@@ -1,6 +1,6 @@
 import axios from "axios";
 
-let rawBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
+let rawBaseUrl = process.env.NEXT_PUBLIC_API_URL || "https://talentmatrix-production.up.railway.app/api/v1";
 if (rawBaseUrl.endsWith("/")) {
   rawBaseUrl = rawBaseUrl.slice(0, -1);
 }
