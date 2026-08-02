@@ -732,8 +732,8 @@ class AIRouter(AIServiceInterface):
         logger.info(f"AIRouter initialized with providers: {list(self.providers.keys())}")
 
     def _get_prioritized_providers(self) -> List[str]:
-        # Priority Order: deepseek -> gemini -> openai -> claude
-        priority_order = ["deepseek", "gemini", "openai", "claude"]
+        # Priority Order: gemini -> deepseek -> openai -> claude
+        priority_order = ["gemini", "deepseek", "openai", "claude"]
         active_and_healthy = []
         current_time = time.time()
 
