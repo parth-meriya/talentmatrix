@@ -2,7 +2,7 @@ from pydantic import BaseModel, EmailStr
 from typing import Optional
 
 class LoginRequest(BaseModel):
-    email: Optional[EmailStr] = None
+    email: Optional[str] = None
     enrollment_number: Optional[str] = None
     password: str
 

@@ -68,11 +68,12 @@ export default function LoginPage() {
         return;
       }
 
-      await login({
-        email: identifier.trim(),
-        enrollment_number: identifier.trim(),
-        password: password.trim()
-      });
+      const cleanId = identifier.trim();
+      if (cleanId.includes("@")) {
+        await login({ email: cleanId, password: password.trim() });
+      } else {
+        await login({ enrollment_number: cleanId, password: password.trim() });
+      }
     } catch (err: any) {
       setError(err.message || "Authentication failed. Check credentials.");
     } finally {
