@@ -16,3 +16,22 @@ from app.models.security import (
     UserPasswordHistory,
     SecurityAuditLog
 )
+from app.models.workflow import (
+    PlacementDrive,
+    PlacementApplication,
+    Interview,
+    ResumeReview,
+    VerificationScore,
+    VerificationHistory
+)
+from app.models.learning import (
+    CareerInsight,
+    AIRecommendation,
+    LearningPath,
+    LearningModule,
+    LearningLesson,
+    LearningProgress,
+    StudentGamification,
+    AchievementBadge,
+    StudentGoal
+)
