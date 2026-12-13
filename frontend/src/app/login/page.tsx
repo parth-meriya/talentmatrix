@@ -8,7 +8,7 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "register" | "recruiter_register">("login");
   const [isStudent, setIsStudent] = useState(true);
   const [identifier, setIdentifier] = useState(""); // Email or Enrollment
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState("password123");
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
