@@ -1,6 +1,6 @@
 import axios from "axios";
 
-let rawBaseUrl = process.env.NEXT_PUBLIC_API_URL || "https://talentmatrix-production.up.railway.app/api/v1";
+let rawBaseUrl = process.env.NEXT_PUBLIC_API_URL || "https://talentmatrix-qm1r.onrender.com/api/v1";
 if (rawBaseUrl.endsWith("/")) {
   rawBaseUrl = rawBaseUrl.slice(0, -1);
 }
@@ -12,7 +12,7 @@ const API_BASE_URL = rawBaseUrl;
 
 export const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 45000,
+  timeout: 75000,
 });
 
 export const getImageUrl = (url: string | null | undefined): string => {
