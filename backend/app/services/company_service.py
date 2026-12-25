@@ -111,7 +111,7 @@ def get_recruiter_dashboard(db: Session, user_id: int) -> Dict[str, Any]:
     
     total_jobs = db.query(func.count(JobPost.id)).filter(JobPost.company_id == company_id).scalar() or 0
     active_jobs = db.query(func.count(JobPost.id)).filter(
-        JobPost.company_id == company_id, JobPost.status == "active"
+        JobPost.company_id == company_id, JobPost.status.in_(["active", "published"])
     ).scalar() or 0
     
     total_applicants = db.query(func.count(JobApplication.id)).join(JobPost).filter(
@@ -120,12 +120,14 @@ def get_recruiter_dashboard(db: Session, user_id: int) -> Dict[str, Any]:
 
     # Pipeline breakdown
     stage_counts = {}
-    for stage in ["applied", "screening", "shortlisted", "interview", "technical_test", "hr_round", "offer", "hired", "rejected"]:
+    for stage in ["applied", "screening", "shortlisted", "interview", "technical_test", "hr_round", "offer", "hired", "joined", "rejected"]:
         count = db.query(func.count(JobApplication.id)).join(JobPost).filter(
             JobPost.company_id == company_id,
             JobApplication.current_stage == stage
         ).scalar() or 0
         stage_counts[stage] = count
+
+    total_hired = stage_counts.get("hired", 0) + stage_counts.get("joined", 0)
 
     # Recent applications (last 10)
     recent_apps = db.query(JobApplication).join(JobPost).filter(
@@ -157,7 +159,7 @@ def get_recruiter_dashboard(db: Session, user_id: int) -> Dict[str, Any]:
         "shortlisted_count": stage_counts.get("shortlisted", 0),
         "interview_count": stage_counts.get("interview", 0),
         "offer_count": stage_counts.get("offer", 0),
-        "hired_count": stage_counts.get("hired", 0),
+        "hired_count": total_hired,
         "rejected_count": stage_counts.get("rejected", 0),
         "recent_applications": recent_list,
         "pipeline_summary": stage_counts,
@@ -319,13 +321,16 @@ def get_recruitment_analytics(db: Session, company_id: int) -> Dict[str, Any]:
         })
 
     # Offer acceptance rate
-    offers = funnel.get("offer", 0) + funnel.get("hired", 0)
-    hired = funnel.get("hired", 0)
+    hired = funnel.get("hired", 0) + db.query(func.count(JobApplication.id)).filter(
+        JobApplication.job_post_id.in_(job_ids),
+        JobApplication.current_stage == "joined"
+    ).scalar()
+    offers = funnel.get("offer", 0) + hired
     acceptance_rate = round((hired / offers * 100), 1) if offers > 0 else 0.0
 
     return {
         "total_jobs": len(jobs),
-        "active_jobs": len([j for j in jobs if j.status == "active"]),
+        "active_jobs": len([j for j in jobs if j.status in ("active", "published")]),
         "total_applications": total_apps,
         "funnel": funnel,
         "role_type_breakdown": role_breakdown,

@@ -114,26 +114,29 @@ export default function StudentJobBoardPage() {
         <div className="mb-12">
           <h2 className="text-xl font-bold text-white mb-6 border-b border-slate-800 pb-2 inline-block">📝 My Applications</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {myApps.map(app => (
-              <div key={app.id} className="bg-slate-900 p-5 rounded-2xl border border-slate-800 flex flex-col">
+            {myApps.map(app => {
+              const stageKey = (app.stage || app.current_stage || "applied").toLowerCase();
+              return (
+              <div key={app.id || app.application_id} className="bg-slate-900 p-5 rounded-2xl border border-slate-800 flex flex-col">
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="font-bold text-white truncate pr-4">{app.job_title || "Job Application"}</h3>
-                  <span className={`px-2 py-1 rounded-md text-xs font-bold border ${stageColors[app.stage] || stageColors.applied}`}>
-                    {app.stage.toUpperCase().replace("_", " ")}
+                  <span className={`px-2 py-1 rounded-md text-xs font-bold border ${stageColors[stageKey] || stageColors.applied}`}>
+                    {stageKey.toUpperCase().replace("_", " ")}
                   </span>
                 </div>
                 <p className="text-slate-400 text-sm mb-4">🏢 {app.company_name || "Company"}</p>
                 <div className="mt-auto h-2 bg-slate-950 rounded-full overflow-hidden">
                   <div className={`h-full rounded-full transition-all ${
-                    app.stage === "hired" || app.stage === "offer" ? "bg-emerald-500 w-full" :
-                    app.stage === "rejected" ? "bg-rose-500 w-full" :
-                    app.stage === "interview" ? "bg-purple-500 w-3/4" :
-                    app.stage === "screening" || app.stage === "shortlisted" ? "bg-cyan-500 w-1/2" :
+                    stageKey === "hired" || stageKey === "joined" || stageKey === "offer" ? "bg-emerald-500 w-full" :
+                    stageKey === "rejected" ? "bg-rose-500 w-full" :
+                    stageKey === "interview" ? "bg-purple-500 w-3/4" :
+                    stageKey === "screening" || stageKey === "shortlisted" ? "bg-cyan-500 w-1/2" :
                     "bg-blue-500 w-1/4"
                   }`}></div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

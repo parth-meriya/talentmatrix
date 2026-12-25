@@ -351,7 +351,7 @@ def create_job_post(
         eligible_branches=data.eligible_branches,
         eligible_passing_years=data.eligible_passing_years,
         application_deadline=deadline,
-        status=data.status or "active",
+        status=(data.status or "published").lower(),
         is_featured=data.is_featured or False,
     )
     db.add(job)
@@ -637,8 +637,8 @@ def browse_public_jobs(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Browse active job posts (student-facing)."""
-    query = db.query(JobPost).filter(JobPost.status == "active")
+    """Browse active/published job posts (student-facing)."""
+    query = db.query(JobPost).filter(JobPost.status.in_(["active", "published"]))
     
     if role_type:
         query = query.filter(JobPost.role_type == role_type)
@@ -705,7 +705,7 @@ def apply_to_job(
     if student.profile_status != "approved":
         raise HTTPException(status_code=400, detail="Your profile must be approved before applying to jobs")
     
-    job = db.query(JobPost).filter(JobPost.id == job_id, JobPost.status == "active").first()
+    job = db.query(JobPost).filter(JobPost.id == job_id, JobPost.status.in_(["active", "published"])).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job post not found or is no longer active")
     
