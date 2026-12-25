@@ -1,6 +1,13 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_validator
 from typing import Optional, List
 from datetime import datetime
+
+
+def _strip_optional(v: Optional[str]) -> Optional[str]:
+    if v is None:
+        return None
+    s = v.strip()
+    return s if s else None
 
 
 # ==========================================
@@ -18,6 +25,8 @@ class CompanyCreateRequest(BaseModel):
     company_size: Optional[str] = None
     founded_year: Optional[int] = None
     linkedin_url: Optional[str] = None
+    contact_email: Optional[EmailStr] = None
+    contact_phone: Optional[str] = None
 
 
 class CompanyUpdateRequest(BaseModel):
@@ -32,6 +41,15 @@ class CompanyUpdateRequest(BaseModel):
     company_size: Optional[str] = None
     founded_year: Optional[int] = None
     linkedin_url: Optional[str] = None
+    contact_email: Optional[EmailStr] = None
+    contact_phone: Optional[str] = None
+
+    @field_validator("contact_email", mode="before")
+    @classmethod
+    def blank_email_to_none(cls, v):
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
 
 
 class CompanyResponse(BaseModel):
@@ -43,10 +61,35 @@ class CompanyResponse(BaseModel):
     headquarters_city: Optional[str] = None
     description: Optional[str] = None
     company_size: Optional[str] = None
+    contact_email: Optional[str] = None
+    contact_phone: Optional[str] = None
     is_verified: bool = False
+    verification_status: str = "pending"
+    is_active: bool = True
 
     class Config:
         from_attributes = True
+
+
+class CompanyVerificationUpdateRequest(BaseModel):
+    verification_status: str  # pending, under_review, verified, rejected, suspended
+    verification_notes: Optional[str] = None
+
+
+class CompanyTeamMemberCreate(BaseModel):
+    full_name: str
+    email: EmailStr
+    password: str
+    company_role: str = "interviewer"  # company_admin, hiring_manager, interviewer
+    designation: Optional[str] = None
+    department: Optional[str] = None
+
+
+class CompanyTeamMemberUpdate(BaseModel):
+    company_role: Optional[str] = None
+    designation: Optional[str] = None
+    department: Optional[str] = None
+    is_active: Optional[bool] = None
 
 
 # ==========================================
@@ -74,17 +117,22 @@ class JobPostCreateRequest(BaseModel):
     department: Optional[str] = None
     location: Optional[str] = None
     is_remote: Optional[bool] = False
+    work_mode: Optional[str] = "onsite"  # remote, hybrid, onsite
+    vacancies: Optional[int] = 1
     salary_min: Optional[float] = None
     salary_max: Optional[float] = None
     currency: Optional[str] = "INR"
     stipend_amount: Optional[float] = None
     skills_required: Optional[List[str]] = None
+    preferred_skills: Optional[List[str]] = None
+    experience_requirements: Optional[str] = None
+    education_requirements: Optional[str] = None
     min_cgpa: Optional[float] = 0.0
     min_experience_years: Optional[int] = 0
     eligible_branches: Optional[List[str]] = None
     eligible_passing_years: Optional[List[int]] = None
     application_deadline: Optional[str] = None
-    status: Optional[str] = "active"
+    status: Optional[str] = "published"
     is_featured: Optional[bool] = False
 
 
@@ -95,11 +143,16 @@ class JobPostUpdateRequest(BaseModel):
     department: Optional[str] = None
     location: Optional[str] = None
     is_remote: Optional[bool] = None
+    work_mode: Optional[str] = None
+    vacancies: Optional[int] = None
     salary_min: Optional[float] = None
     salary_max: Optional[float] = None
     currency: Optional[str] = None
     stipend_amount: Optional[float] = None
     skills_required: Optional[List[str]] = None
+    preferred_skills: Optional[List[str]] = None
+    experience_requirements: Optional[str] = None
+    education_requirements: Optional[str] = None
     min_cgpa: Optional[float] = None
     min_experience_years: Optional[int] = None
     eligible_branches: Optional[List[str]] = None

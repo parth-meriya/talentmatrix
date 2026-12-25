@@ -19,10 +19,16 @@ class Company(Base):
     company_size = Column(String, nullable=True)  # 1-50, 51-200, 201-500, 501-1000, 1000+
     founded_year = Column(Integer, nullable=True)
     linkedin_url = Column(String, nullable=True)
-    
+    contact_email = Column(String, nullable=True)
+    contact_phone = Column(String, nullable=True)
+
     is_verified = Column(Boolean, default=False)
+    verification_status = Column(String, default="pending", index=True)  # pending, under_review, verified, rejected, suspended
+    verification_notes = Column(Text, nullable=True)
+    verified_at = Column(DateTime, nullable=True)
+    verified_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     partner_institute_ids = Column(JSON, nullable=True)  # List of institute IDs this company partners with
-    
+
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
@@ -38,9 +44,11 @@ class CompanyUser(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
     company_id = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    company_role = Column(String, default="company_admin", index=True)  # company_admin, hiring_manager, interviewer
     designation = Column(String, nullable=True)  # HR Manager, Technical Recruiter, CTO, etc.
     department = Column(String, nullable=True)
     is_primary_contact = Column(Boolean, default=False)
+    is_active = Column(Boolean, default=True)
     joined_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     # Relationships
@@ -69,6 +77,11 @@ class JobPost(Base):
 
     # Eligibility
     skills_required = Column(JSON, nullable=True)  # ["Python", "React", "SQL"]
+    preferred_skills = Column(JSON, nullable=True)
+    experience_requirements = Column(Text, nullable=True)
+    education_requirements = Column(Text, nullable=True)
+    work_mode = Column(String, default="onsite")  # remote, hybrid, onsite
+    vacancies = Column(Integer, default=1)
     min_cgpa = Column(Float, default=0.0)
     min_experience_years = Column(Integer, default=0)
     eligible_branches = Column(JSON, nullable=True)  # ["CSE", "IT", "ECE"]
@@ -77,7 +90,7 @@ class JobPost(Base):
     application_deadline = Column(DateTime, nullable=True)
     
     # Status management
-    status = Column(String, default="active", index=True)  # draft, active, paused, closed
+    status = Column(String, default="published", index=True)  # draft, published (alias active), paused, closed, archived
     is_featured = Column(Boolean, default=False)
     views_count = Column(Integer, default=0)
 

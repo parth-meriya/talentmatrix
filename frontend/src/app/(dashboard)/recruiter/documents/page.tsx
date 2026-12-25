@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { api } from "@/services/api";
+import { api, getFileUrl } from "@/services/api";
 import { useAuth } from "@/context/AuthContext";
 
 export default function CompanyDocumentsPage() {
@@ -10,7 +10,9 @@ export default function CompanyDocumentsPage() {
   const [loading, setLoading] = useState(true);
   const [showUpload, setShowUpload] = useState(false);
   const [title, setTitle] = useState("");
-  const [docType, setDocType] = useState("Offer Template");
+  const [docType, setDocType] = useState("Verification Document");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const fetchDocs = async () => {
     try {
@@ -32,18 +34,26 @@ export default function CompanyDocumentsPage() {
     e.preventDefault();
     if (!title.trim()) return;
 
+    setUploading(true);
     try {
-      await api.uploadCompanyDocument({
-        title: title.trim(),
-        document_type: docType,
-        file_url: `/static/documents/${title.toLowerCase().replace(/\s+/g, "_")}.pdf`,
-        version: "v1.0"
-      });
+      if (selectedFile) {
+        await api.uploadCompanyDocumentMultipart(selectedFile, title.trim(), docType, "v1.0");
+      } else {
+        await api.uploadCompanyDocument({
+          title: title.trim(),
+          document_type: docType,
+          file_url: `/static/documents/${title.toLowerCase().replace(/\s+/g, "_")}.pdf`,
+          version: "v1.0"
+        });
+      }
       setTitle("");
+      setSelectedFile(null);
       setShowUpload(false);
       await fetchDocs();
     } catch (e: any) {
       alert(e.message || "Failed to upload document.");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -85,6 +95,7 @@ export default function CompanyDocumentsPage() {
               onChange={(e) => setDocType(e.target.value)}
               className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500 cursor-pointer"
             >
+              <option value="Verification Document">🛡️ Verification Document</option>
               <option value="Offer Template">📜 Offer Template</option>
               <option value="Hiring Policy">📋 Hiring Policy</option>
               <option value="Internship Letter">✉️ Internship Letter</option>
@@ -93,13 +104,20 @@ export default function CompanyDocumentsPage() {
               <option value="Company Brochure">🏢 Company Brochure</option>
               <option value="JD Template">💼 JD Template</option>
             </select>
+            <input
+              type="file"
+              accept=".pdf,.docx,.png,.jpg,.jpeg,.webp"
+              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+              className="md:col-span-2 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-xs text-slate-300"
+            />
           </div>
 
           <button
             type="submit"
-            className="px-6 py-2.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl transition-all shadow-md cursor-pointer"
+            disabled={uploading}
+            className="px-6 py-2.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl transition-all shadow-md cursor-pointer disabled:opacity-50"
           >
-            Upload Document 🚀
+            {uploading ? "Uploading..." : "Upload Document 🚀"}
           </button>
         </form>
       )}
@@ -117,6 +135,9 @@ export default function CompanyDocumentsPage() {
 
             <h3 className="text-sm font-bold text-white leading-snug">{doc.title}</h3>
             <p className="text-[10px] text-slate-400 font-mono">Secured • {(doc.file_size_bytes / 1024).toFixed(0)} KB</p>
+            <a href={getFileUrl(doc.file_url)} target="_blank" rel="noopener noreferrer" className="inline-block text-xs text-amber-400 hover:underline">
+              Open / Download Document
+            </a>
 
             <div className="pt-2 border-t border-slate-800 flex gap-2">
               <a

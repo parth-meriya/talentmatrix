@@ -10,25 +10,63 @@ import app.models
 Base.metadata.create_all(bind=engine)
 
 def _run_auto_migrations():
-    """Applies schema migrations to ensure new security columns exist in database."""
+    """Applies portable schema migrations across PostgreSQL and SQLite."""
     try:
-        from sqlalchemy import text
+        from sqlalchemy import inspect, text
+        inspector = inspect(engine)
+        table_names = set(inspector.get_table_names())
+
+        def ensure_columns(table: str, cols: list):
+            if table not in table_names:
+                return
+            existing = {c["name"] for c in inspector.get_columns(table)}
+            with engine.connect() as conn:
+                for col_name, col_type in cols:
+                    if col_name not in existing:
+                        try:
+                            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_type};"))
+                        except Exception as col_err:
+                            print(f"Auto-migration skip {table}.{col_name}: {col_err}")
+                conn.commit()
+
+        ensure_columns("users", [
+            ("failed_login_attempts", "INTEGER DEFAULT 0"),
+            ("locked_until", "TIMESTAMP NULL"),
+            ("is_email_verified", "BOOLEAN DEFAULT TRUE"),
+            ("email_verification_token_hash", "VARCHAR NULL"),
+            ("password_reset_token_hash", "VARCHAR NULL"),
+            ("password_reset_expires_at", "TIMESTAMP NULL"),
+            ("password_changed_at", "TIMESTAMP NULL"),
+        ])
+        ensure_columns("companies", [
+            ("contact_email", "VARCHAR NULL"),
+            ("contact_phone", "VARCHAR NULL"),
+            ("verification_status", "VARCHAR DEFAULT 'pending'"),
+            ("verification_notes", "TEXT NULL"),
+            ("verified_at", "TIMESTAMP NULL"),
+            ("verified_by_user_id", "INTEGER NULL"),
+        ])
+        ensure_columns("company_users", [
+            ("company_role", "VARCHAR DEFAULT 'company_admin'"),
+            ("is_active", "BOOLEAN DEFAULT TRUE"),
+        ])
+        ensure_columns("job_posts", [
+            ("preferred_skills", "JSON NULL"),
+            ("experience_requirements", "TEXT NULL"),
+            ("education_requirements", "TEXT NULL"),
+            ("work_mode", "VARCHAR DEFAULT 'onsite'"),
+            ("vacancies", "INTEGER DEFAULT 1"),
+        ])
+
         with engine.connect() as conn:
-            cols = [
-                ("failed_login_attempts", "INTEGER DEFAULT 0"),
-                ("locked_until", "TIMESTAMP WITH TIME ZONE NULL"),
-                ("is_email_verified", "BOOLEAN DEFAULT TRUE"),
-                ("email_verification_token_hash", "VARCHAR NULL"),
-                ("password_reset_token_hash", "VARCHAR NULL"),
-                ("password_reset_expires_at", "TIMESTAMP WITH TIME ZONE NULL"),
-                ("password_changed_at", "TIMESTAMP WITH TIME ZONE NULL"),
-            ]
-            for col_name, col_type in cols:
-                try:
-                    conn.execute(text(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col_name} {col_type};"))
-                except Exception:
-                    pass
-            conn.commit()
+            try:
+                conn.execute(text("UPDATE companies SET verification_status = 'verified' WHERE is_verified = TRUE AND (verification_status IS NULL OR verification_status = 'pending');"))
+                conn.execute(text("UPDATE companies SET verification_status = 'pending' WHERE verification_status IS NULL;"))
+                conn.execute(text("UPDATE company_users SET company_role = 'company_admin' WHERE company_role IS NULL;"))
+                conn.execute(text("UPDATE company_users SET is_active = TRUE WHERE is_active IS NULL;"))
+                conn.commit()
+            except Exception:
+                pass
     except Exception as e:
         print(f"Auto-migration log: {e}")
 
@@ -121,6 +159,52 @@ def _seed_initial_data():
 
                 db.commit()
                 print("Initial seed data populated successfully!")
+
+            # Ensure demo recruiter exists for demo logins
+            rec_user = db.query(User).filter(User.email == "recruiter@techcorp.com").first()
+            if not rec_user:
+                from app.models.company import Company, CompanyUser
+
+                company = db.query(Company).filter(Company.name == "TechCorp Innovations").first()
+                if not company:
+                    company = Company(
+                        name="TechCorp Innovations",
+                        industry="Software & AI",
+                        website="https://techcorp.example.com",
+                        headquarters_city="Bengaluru",
+                        headquarters_country="India",
+                        company_size="201-500",
+                        contact_email="hr@techcorp.example.com",
+                        is_verified=True,
+                        verification_status="verified",
+                        is_active=True
+                    )
+                    db.add(company)
+                    db.commit()
+                    db.refresh(company)
+
+                rec_user = User(
+                    email="recruiter@techcorp.com",
+                    username="TechCorp Recruiter",
+                    password_hash=hash_password("password123"),
+                    role="recruiter",
+                    is_active=True
+                )
+                db.add(rec_user)
+                db.commit()
+                db.refresh(rec_user)
+
+                db.add(CompanyUser(
+                    user_id=rec_user.id,
+                    company_id=company.id,
+                    company_role="company_admin",
+                    designation="Talent Acquisition Lead",
+                    department="Engineering Hiring",
+                    is_primary_contact=True,
+                    is_active=True
+                ))
+                db.commit()
+                print("Demo recruiter seeded successfully!")
         except Exception as seed_err:
             print(f"Seed data log: {seed_err}")
             db.rollback()
@@ -155,6 +239,8 @@ app.add_middleware(
 # Mount files server downloads dir
 os.makedirs("static/resumes", exist_ok=True)
 os.makedirs("static/jd", exist_ok=True)
+os.makedirs("static/logos", exist_ok=True)
+os.makedirs("static/documents", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # Include routers

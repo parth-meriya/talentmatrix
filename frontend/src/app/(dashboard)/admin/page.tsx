@@ -7,7 +7,9 @@ import WeakSkillClusters from "@/components/WeakSkillClusters";
 
 export default function AdminInstitutesPage() {
   const { token } = useAuth();
-  const [activeTab, setActiveTab] = useState<"institutes" | "company_codes" | "student_search">("institutes");
+  const [activeTab, setActiveTab] = useState<"institutes" | "companies" | "company_codes" | "student_search">("institutes");
+  const [adminCompanies, setAdminCompanies] = useState<any[]>([]);
+  const [companyFilter, setCompanyFilter] = useState<string>("");
   const [institutes, setInstitutes] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -125,11 +127,34 @@ export default function AdminInstitutesPage() {
       setInstitutes(instData);
       setAnalytics(analyticsData);
       await fetchCompanyCodes();
+      await fetchAdminCompanies();
       await handleSearchStudents(undefined, "", "");
     } catch (err: any) {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchAdminCompanies = async (statusFilter: string = companyFilter) => {
+    try {
+      const res = await api.getAdminCompanies(statusFilter || undefined);
+      setAdminCompanies(res.companies || []);
+    } catch (err) {
+      console.error("Failed to load companies:", err);
+    }
+  };
+
+  const handleUpdateCompanyVerification = async (companyId: number, statusVal: string) => {
+    const notes = statusVal === "rejected" || statusVal === "suspended"
+      ? prompt(`Enter ${statusVal} reason (optional):`) || undefined
+      : undefined;
+    try {
+      await api.updateAdminCompanyVerification(companyId, statusVal, notes);
+      await fetchAdminCompanies();
+      await fetchCompanyCodes();
+    } catch (err: any) {
+      alert(err.message || "Failed to update company verification.");
     }
   };
 
@@ -276,6 +301,19 @@ export default function AdminInstitutesPage() {
           }`}
         >
           🏫 Campus Tenancies
+        </button>
+        <button
+          onClick={() => {
+            setActiveTab("companies");
+            fetchAdminCompanies();
+          }}
+          className={`px-5 py-2.5 rounded-lg transition-all cursor-pointer flex items-center gap-2 ${
+            activeTab === "companies"
+              ? "bg-gradient-to-r from-cyan-600 to-teal-600 text-white shadow-md"
+              : "text-slate-400 hover:text-white"
+          }`}
+        >
+          🏢 Company Verification
         </button>
         <button
           onClick={() => setActiveTab("company_codes")}
@@ -668,6 +706,77 @@ export default function AdminInstitutesPage() {
                 </table>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: COMPANY VERIFICATION & GOVERNANCE */}
+      {activeTab === "companies" && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+          <div className="flex flex-wrap justify-between items-center gap-4">
+            <div>
+              <h2 className="text-lg font-bold text-white">Company Verification & Governance</h2>
+              <p className="text-xs text-slate-400">Review verification documents and manage company lifecycle: Pending, Under Review, Verified, Rejected, Suspended.</p>
+            </div>
+            <select
+              value={companyFilter}
+              onChange={(e) => {
+                setCompanyFilter(e.target.value);
+                fetchAdminCompanies(e.target.value);
+              }}
+              className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"
+            >
+              <option value="">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="under_review">Under Review</option>
+              <option value="verified">Verified</option>
+              <option value="rejected">Rejected</option>
+              <option value="suspended">Suspended</option>
+            </select>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-800 text-slate-400 uppercase font-bold">
+                  <th className="py-3 px-3">Company</th>
+                  <th className="py-3 px-3">Contact</th>
+                  <th className="py-3 px-3">Docs / Team / Jobs</th>
+                  <th className="py-3 px-3">Verification</th>
+                  <th className="py-3 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {adminCompanies.map((comp) => (
+                  <tr key={comp.id} className="hover:bg-slate-800/30">
+                    <td className="py-3 px-3">
+                      <div className="font-bold text-white">{comp.name}</div>
+                      <div className="text-slate-400">{comp.industry || "General"} • {comp.headquarters_city || "India"}</div>
+                    </td>
+                    <td className="py-3 px-3 text-slate-300">
+                      <div>{comp.contact_email || comp.primary_recruiter_email || "—"}</div>
+                      <div className="text-slate-500">{comp.contact_phone || ""}</div>
+                    </td>
+                    <td className="py-3 px-3 text-slate-300">
+                      {comp.documents_count} docs • {comp.team_count} recruiters • {comp.jobs_count} jobs
+                    </td>
+                    <td className="py-3 px-3">
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-slate-800 text-emerald-300 border border-slate-700">
+                        {comp.verification_status}
+                      </span>
+                    </td>
+                    <td className="py-3 px-3 text-right whitespace-nowrap space-x-1.5">
+                      <button onClick={() => handleUpdateCompanyVerification(comp.id, "under_review")} className="px-2.5 py-1 rounded bg-cyan-600/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-600/40 cursor-pointer">Review</button>
+                      <button onClick={() => handleUpdateCompanyVerification(comp.id, "verified")} className="px-2.5 py-1 rounded bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600/40 cursor-pointer">Verify</button>
+                      <button onClick={() => handleUpdateCompanyVerification(comp.id, "rejected")} className="px-2.5 py-1 rounded bg-rose-600/20 text-rose-300 border border-rose-500/30 hover:bg-rose-600/40 cursor-pointer">Reject</button>
+                      <button onClick={() => handleUpdateCompanyVerification(comp.id, "suspended")} className="px-2.5 py-1 rounded bg-red-900/30 text-red-300 border border-red-500/30 hover:bg-red-900/50 cursor-pointer">Suspend</button>
+                    </td>
+                  </tr>
+                ))}
+                {adminCompanies.length === 0 && (
+                  <tr><td colSpan={5} className="text-center py-8 text-slate-500">No companies match this filter.</td></tr>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

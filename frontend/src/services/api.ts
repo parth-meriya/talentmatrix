@@ -897,6 +897,61 @@ export const api = {
     return res.data;
   },
 
+  uploadCompanyLogo: async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await axiosInstance.post("companies/profile/logo", formData, {
+      headers: { "Content-Type": "multipart/form-data" }
+    });
+    return res.data;
+  },
+
+  getCompanyTeam: async () => {
+    const res = await axiosInstance.get("companies/team");
+    return res.data;
+  },
+
+  addCompanyTeamMember: async (data: { full_name: string; email: string; password: string; company_role: string; designation?: string; department?: string }) => {
+    const res = await axiosInstance.post("companies/team", data);
+    return res.data;
+  },
+
+  updateCompanyTeamMember: async (memberId: number, data: { company_role?: string; designation?: string; department?: string; is_active?: boolean }) => {
+    const res = await axiosInstance.patch(`companies/team/${memberId}`, data);
+    return res.data;
+  },
+
+  deactivateCompanyTeamMember: async (memberId: number) => {
+    const res = await axiosInstance.delete(`companies/team/${memberId}`);
+    return res.data;
+  },
+
+  uploadCompanyDocumentMultipart: async (file: File, title: string, documentType: string, version: string = "v1.0") => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("title", title);
+    formData.append("document_type", documentType);
+    formData.append("version", version);
+    const res = await axiosInstance.post("companies/documents/upload", formData, {
+      headers: { "Content-Type": "multipart/form-data" }
+    });
+    return res.data;
+  },
+
+  getAdminCompanies: async (verificationStatus?: string) => {
+    const url = verificationStatus ? `admin/companies?verification_status=${encodeURIComponent(verificationStatus)}` : "admin/companies";
+    const res = await axiosInstance.get(url);
+    return res.data;
+  },
+
+  updateAdminCompanyVerification: async (companyId: number, verificationStatus: string, verificationNotes?: string) => {
+    const res = await axiosInstance.patch(`admin/companies/${companyId}/verification`, {
+      verification_status: verificationStatus,
+      verification_notes: verificationNotes,
+    });
+    return res.data;
+  },
+
   getSystemAuditLogs: async (action?: string, userRole?: string) => {
     let url = "admin/audit-logs/system";
     const params = new URLSearchParams();

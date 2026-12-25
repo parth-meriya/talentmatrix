@@ -11,12 +11,94 @@ from app.models.user import User
 logger = logging.getLogger(__name__)
 
 
+from fastapi import HTTPException, status
+
+VALID_COMPANY_ROLES = {"company_admin", "hiring_manager", "interviewer"}
+VALID_VERIFICATION_STATUSES = {"pending", "under_review", "verified", "rejected", "suspended"}
+
+
+def get_effective_company_role(company_user: CompanyUser) -> str:
+    """Resolve effective company-level RBAC role with safe defaults for legacy records."""
+    role = (getattr(company_user, "company_role", None) or "").strip().lower()
+    if role in VALID_COMPANY_ROLES:
+        return role
+    return "company_admin" if company_user.is_primary_contact else "hiring_manager"
+
+
+def get_effective_verification_status(company: Company) -> str:
+    """Normalize company verification status across boolean and lifecycle enum fields."""
+    st = (getattr(company, "verification_status", None) or "").strip().lower()
+    if st in VALID_VERIFICATION_STATUSES:
+        return st
+    if not company.is_active:
+        return "suspended"
+    return "verified" if company.is_verified else "pending"
+
+
 def get_recruiter_company(db: Session, user_id: int) -> Optional[Company]:
-    """Get the company associated with a recruiter user."""
+    """Get the company associated with an active recruiter user."""
     company_user = db.query(CompanyUser).filter(CompanyUser.user_id == user_id).first()
-    if not company_user:
+    if not company_user or getattr(company_user, "is_active", True) is False:
         return None
     return db.query(Company).filter(Company.id == company_user.company_id).first()
+
+
+def require_company_access(
+    db: Session,
+    user: User,
+    allowed_roles: Optional[List[str]] = None,
+    require_verified: bool = False,
+) -> tuple:
+    """Enforce active recruiter membership, company verification state, and team sub-role."""
+    if user.role == "super_admin":
+        cu = db.query(CompanyUser).filter(CompanyUser.user_id == user.id).first()
+        company = (
+            db.query(Company).filter(Company.id == cu.company_id).first()
+            if cu
+            else db.query(Company).order_by(Company.id.asc()).first()
+        )
+        if not company:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company entity not found.")
+        return cu, company
+
+    cu = db.query(CompanyUser).filter(CompanyUser.user_id == user.id).first()
+    if not cu:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No company profile found. Please register your company first.",
+        )
+    if getattr(cu, "is_active", True) is False:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your recruiter seat has been deactivated by your company administrator.",
+        )
+
+    company = db.query(Company).filter(Company.id == cu.company_id).first()
+    if not company:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company entity not found.")
+
+    eff_status = get_effective_verification_status(company)
+    if eff_status == "suspended" or not company.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Company account is currently suspended. Contact Super Admin for assistance.",
+        )
+
+    if require_verified and (not company.is_verified or eff_status != "verified"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Company verification required (current status: {eff_status}). Verified status is required for this recruitment action.",
+        )
+
+    if allowed_roles:
+        eff_role = get_effective_company_role(cu)
+        if eff_role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Company permission denied. Requires role in {allowed_roles}, your role is '{eff_role}'.",
+            )
+
+    return cu, company
 
 
 def get_recruiter_dashboard(db: Session, user_id: int) -> Dict[str, Any]:

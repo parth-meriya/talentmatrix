@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from datetime import datetime, timezone
 from app.core.database import get_db
 from app.auth.auth_bearer import get_current_user, RoleChecker
 from app.auth.security import hash_password
 from app.models.user import User
 from app.models.institute import Institute, InstituteAdmin
-from app.models.log import AuditLog
+from app.models.log import AuditLog, Notification
 from app.schemas.institute import InstituteCreate, InstituteOut, InstituteUpdate
+from app.schemas.company_schema import CompanyVerificationUpdateRequest
 from typing import List, Dict, Any, Optional
 
 router = APIRouter(prefix="/admin", tags=["Super Admin Module"])
@@ -35,14 +37,22 @@ def create_new_institute(
             detail="Administrator email is already associated with another account."
         )
         
+    code_val = (getattr(req, "code", None) or "").strip().upper() or None
+    if code_val:
+        if db.query(Institute).filter(Institute.code == code_val).first():
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Institute code '{code_val}' is already in use.")
+
     # Create Institute profile
     inst = Institute(
         name=req.name,
         domain=req.domain,
-        address=req.address
+        address=req.address,
+        code=code_val,
     )
     db.add(inst)
     db.flush()
+    if not inst.code:
+        inst.code = f"INST-{inst.id:03d}"
     
     # Create Admin User credentials
     admin_user = User(
@@ -362,6 +372,9 @@ def approve_company_code(
         comp = db.query(Company).filter(Company.id == c.used_by_company_id).first()
         if comp:
             comp.is_verified = True
+            comp.verification_status = "verified"
+            comp.verified_at = datetime.now(timezone.utc)
+            comp.verified_by_user_id = current_user.id
             comp.is_active = True
             
     if c.used_by_user_id:
@@ -419,6 +432,8 @@ def reject_company_code(
         comp = db.query(Company).filter(Company.id == c.used_by_company_id).first()
         if comp:
             comp.is_verified = False
+            comp.verification_status = "rejected"
+            comp.verification_notes = reason
             comp.is_active = False
             
     if c.used_by_user_id:
@@ -670,6 +685,139 @@ def export_system_audit_logs(
 
     csv_data = "\n".join(csv_lines)
     return Response(content=csv_data, media_type="text/csv", headers={"Content-Disposition": "attachment; filename=system_audit_logs.csv"})
+
+
+# ==========================================
+# COMPANY VERIFICATION & GOVERNANCE (SPRINT 4)
+# ==========================================
+
+@router.get("/companies")
+def list_all_companies_admin(
+    verification_status: Optional[str] = None,
+    current_user: User = Depends(RoleChecker(["super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """Super Admin list of all registered companies with verification status, docs count, and team count."""
+    from app.models.company import Company, CompanyUser, JobPost
+    from app.models.enterprise import CompanyDocument
+    from app.services.company_service import get_effective_verification_status
+
+    companies = db.query(Company).order_by(Company.id.desc()).all()
+    out = []
+    for c in companies:
+        eff_status = get_effective_verification_status(c)
+        if verification_status and eff_status != verification_status.strip().lower():
+            continue
+        members = db.query(CompanyUser).filter(CompanyUser.company_id == c.id).all()
+        primary = next((m for m in members if m.is_primary_contact), members[0] if members else None)
+        primary_user = db.query(User).filter(User.id == primary.user_id).first() if primary else None
+        docs = db.query(CompanyDocument).filter(CompanyDocument.company_id == c.id).all()
+        jobs_count = db.query(JobPost).filter(JobPost.company_id == c.id).count()
+        out.append({
+            "id": c.id,
+            "name": c.name,
+            "logo_url": c.logo_url,
+            "website": c.website,
+            "industry": c.industry,
+            "company_size": c.company_size,
+            "headquarters_city": c.headquarters_city,
+            "contact_email": c.contact_email or (primary_user.email if primary_user else None),
+            "contact_phone": c.contact_phone,
+            "is_verified": bool(c.is_verified),
+            "verification_status": eff_status,
+            "verification_notes": c.verification_notes,
+            "is_active": bool(c.is_active),
+            "team_count": len(members),
+            "documents_count": len(docs),
+            "documents": [
+                {"id": d.id, "title": d.title, "document_type": d.document_type, "file_url": d.file_url, "version": d.version}
+                for d in docs
+            ],
+            "jobs_count": jobs_count,
+            "primary_recruiter_email": primary_user.email if primary_user else None,
+            "verified_at": c.verified_at.isoformat() if c.verified_at else None,
+            "created_at": c.created_at.isoformat() if c.created_at else None,
+        })
+    return {"companies": out, "total": len(out)}
+
+
+@router.patch("/companies/{company_id}/verification")
+def update_company_verification_status(
+    company_id: int,
+    req: CompanyVerificationUpdateRequest,
+    current_user: User = Depends(RoleChecker(["super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """Super Admin transitions a company between pending, under_review, verified, rejected, or suspended."""
+    from app.models.company import Company, CompanyUser
+    from app.models.enterprise import SystemAuditLog
+    from app.services.company_service import VALID_VERIFICATION_STATUSES
+
+    new_status = (req.verification_status or "").strip().lower()
+    if new_status not in VALID_VERIFICATION_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid verification status '{new_status}'. Allowed: {sorted(VALID_VERIFICATION_STATUSES)}"
+        )
+
+    company = db.query(Company).filter(Company.id == company_id).first()
+    if not company:
+        raise HTTPException(status_code=404, detail="Company not found.")
+
+    old_status = company.verification_status or ("verified" if company.is_verified else "pending")
+    company.verification_status = new_status
+    company.verification_notes = req.verification_notes
+
+    if new_status == "verified":
+        company.is_verified = True
+        company.is_active = True
+        company.verified_at = datetime.now(timezone.utc)
+        company.verified_by_user_id = current_user.id
+    elif new_status == "suspended":
+        company.is_verified = False
+        company.is_active = False
+    elif new_status == "rejected":
+        company.is_verified = False
+        company.is_active = True
+    else:
+        company.is_verified = False
+        company.is_active = True
+
+    db.add(AuditLog(
+        user_id=current_user.id,
+        action="update_company_verification",
+        entity_name="companies",
+        entity_id=company.id,
+        details=f"Company '{company.name}' verification: {old_status} -> {new_status}"
+    ))
+    db.add(SystemAuditLog(
+        user_id=current_user.id,
+        user_email=current_user.email,
+        user_role=current_user.role,
+        action="COMPANY_VERIFICATION_UPDATED",
+        resource_type="Company",
+        resource_id=company.id,
+        old_value={"verification_status": old_status},
+        new_value={"verification_status": new_status, "notes": req.verification_notes},
+    ))
+
+    # Notify all company team members
+    members = db.query(CompanyUser).filter(CompanyUser.company_id == company.id).all()
+    for m in members:
+        db.add(Notification(
+            user_id=m.user_id,
+            title=f"Company Verification Status: {new_status.replace('_', ' ').title()}",
+            message=f"{company.name} verification status updated to '{new_status}'. {req.verification_notes or ''}".strip()
+        ))
+
+    db.commit()
+    return {
+        "message": f"Company '{company.name}' updated to '{new_status}'.",
+        "company_id": company.id,
+        "verification_status": company.verification_status,
+        "is_verified": company.is_verified,
+        "is_active": company.is_active,
+    }
 
 
 

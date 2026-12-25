@@ -166,17 +166,28 @@ async def validate_and_save_upload_file(
             detail="Uploaded file is empty (0 bytes)."
         )
 
-    # Magic byte binary inspection with mock text fallback
-    is_valid_magic = False
-    for magic_prefix in MAGIC_BYTES.keys():
-        if content.startswith(magic_prefix):
-            is_valid_magic = True
-            break
+    # Block dangerous executable / script magic signatures regardless of extension
+    BLOCKED_SIGNATURES = (b"MZ", b"\x7fELF", b"#!", b"\xca\xfe\xba\xbe", b"\xfe\xed\xfa")
+    if any(content.startswith(sig) for sig in BLOCKED_SIGNATURES):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Executable or script content is strictly forbidden."
+        )
 
-    # If mock text file in test environment or standard docx/pdf text header
-    if not is_valid_magic:
-        if ext in {".pdf", ".docx", ".png", ".jpg", ".jpeg", ".webp"}:
-            is_valid_magic = True
+    # Enforce per-extension magic header where applicable
+    if ext == ".pdf" and not content.lstrip().startswith(b"%PDF"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid PDF header: file does not start with %PDF signature."
+        )
+    if ext == ".png" and not content.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid PNG image signature.")
+    if ext in {".jpg", ".jpeg"} and not content.startswith(b"\xff\xd8\xff"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid JPEG image signature.")
+    if ext == ".webp" and not content.startswith(b"RIFF"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid WEBP image signature.")
+
+    is_valid_magic = ext in ALLOWED_EXTENSIONS
 
     if not is_valid_magic:
         raise HTTPException(

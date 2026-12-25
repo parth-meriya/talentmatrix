@@ -1,24 +1,30 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 
 from app.core.database import get_db
 from app.auth.auth_bearer import get_current_user, RoleChecker
+from app.auth.security import hash_password
 from app.models.user import User
 from app.models.company import Company, CompanyUser, JobPost, JobApplication, HiringPipelineStage, AICandidateMatch
+from app.models.enterprise import SystemAuditLog
 from app.models.student import Student
 from app.models.resume import Resume
-from app.models.log import Notification
+from app.models.log import AuditLog, Notification
 from app.schemas.company_schema import (
     CompanyUpdateRequest, JobPostCreateRequest, JobPostUpdateRequest,
-    ApplicationStageUpdateRequest, JobApplicationRequest
+    ApplicationStageUpdateRequest, JobApplicationRequest,
+    CompanyTeamMemberCreate, CompanyTeamMemberUpdate
 )
 from app.services.company_service import (
     get_recruiter_company, get_recruiter_dashboard,
-    get_company_jobs, get_job_applicants, get_recruitment_analytics
+    get_company_jobs, get_job_applicants, get_recruitment_analytics,
+    require_company_access, get_effective_company_role, get_effective_verification_status,
+    VALID_COMPANY_ROLES
 )
 from app.services.recruitment_ai_service import rank_candidates_for_job, auto_screen_applications
+from app.services.security_service import validate_password_strength, validate_and_save_upload_file
 
 router = APIRouter(prefix="/companies", tags=["Company & Recruiter Portal"])
 
@@ -27,14 +33,14 @@ router = APIRouter(prefix="/companies", tags=["Company & Recruiter Portal"])
 # Helper
 # ==========================================
 
-def _get_company_or_403(db: Session, user: User) -> Company:
-    """Get recruiter's company or raise 403."""
-    company = get_recruiter_company(db, user.id)
-    if not company:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No company profile found. Please register your company first."
-        )
+def _get_company_or_403(
+    db: Session,
+    user: User,
+    allowed_roles: Optional[List[str]] = None,
+    require_verified: bool = False
+) -> Company:
+    """Enforce active recruiter company access, optional team role, and verification state."""
+    _, company = require_company_access(db, user, allowed_roles=allowed_roles, require_verified=require_verified)
     return company
 
 
@@ -60,10 +66,9 @@ def get_company_profile(
     current_user: User = Depends(RoleChecker(["recruiter"])),
     db: Session = Depends(get_db)
 ):
-    """Get company profile details."""
-    company = _get_company_or_403(db, current_user)
-    company_user = db.query(CompanyUser).filter(CompanyUser.user_id == current_user.id).first()
-    
+    """Get company profile, verification state, and recruiter team details."""
+    company_user, company = require_company_access(db, current_user, require_verified=False)
+
     team_members = db.query(CompanyUser).filter(CompanyUser.company_id == company.id).all()
     team_list = []
     for member in team_members:
@@ -73,8 +78,11 @@ def get_company_profile(
             "user_id": member.user_id,
             "email": u.email if u else "",
             "full_name": u.username or u.email if u else "",
+            "company_role": get_effective_company_role(member),
             "designation": member.designation,
+            "department": member.department,
             "is_primary_contact": member.is_primary_contact,
+            "is_active": getattr(member, "is_active", True) is not False,
         })
 
     return {
@@ -90,9 +98,15 @@ def get_company_profile(
         "company_size": company.company_size,
         "founded_year": company.founded_year,
         "linkedin_url": company.linkedin_url,
-        "is_verified": company.is_verified,
+        "contact_email": company.contact_email,
+        "contact_phone": company.contact_phone,
+        "is_verified": bool(company.is_verified),
+        "verification_status": get_effective_verification_status(company),
+        "verification_notes": company.verification_notes,
+        "is_active": bool(company.is_active),
         "team_members": team_list,
         "current_user_designation": company_user.designation if company_user else None,
+        "current_user_company_role": get_effective_company_role(company_user) if company_user else "company_admin",
     }
 
 
@@ -102,17 +116,200 @@ def update_company_profile(
     current_user: User = Depends(RoleChecker(["recruiter"])),
     db: Session = Depends(get_db)
 ):
-    """Update company profile details."""
-    company = _get_company_or_403(db, current_user)
-    
+    """Update company profile details (Company Admin only)."""
+    company = _get_company_or_403(db, current_user, allowed_roles=["company_admin"], require_verified=False)
+
     update_fields = data.model_dump(exclude_unset=True)
     for field, value in update_fields.items():
         if hasattr(company, field):
-            setattr(company, field, value)
-    
+            setattr(company, field, value.strip() if isinstance(value, str) else value)
+
+    db.add(SystemAuditLog(
+        user_id=current_user.id,
+        user_email=current_user.email,
+        user_role=current_user.role,
+        action="COMPANY_PROFILE_UPDATED",
+        resource_type="Company",
+        resource_id=company.id,
+        new_value={"updated_fields": list(update_fields.keys())},
+    ))
     db.commit()
     db.refresh(company)
     return {"message": "Company profile updated successfully", "company_id": company.id}
+
+
+@router.post("/profile/logo")
+async def upload_company_logo(
+    file: UploadFile = File(...),
+    current_user: User = Depends(RoleChecker(["recruiter"])),
+    db: Session = Depends(get_db)
+):
+    """Upload company logo image (PNG/JPG/WEBP, Company Admin only)."""
+    company = _get_company_or_403(db, current_user, allowed_roles=["company_admin"], require_verified=False)
+    file_url, _, size_bytes = await validate_and_save_upload_file(
+        file, save_dir="static/logos", allowed_exts={".png", ".jpg", ".jpeg", ".webp"}
+    )
+    company.logo_url = file_url
+    db.commit()
+    return {"message": "Company logo uploaded successfully", "logo_url": file_url, "size_bytes": size_bytes}
+
+
+# ==========================================
+# 2B. RECRUITER TEAM MANAGEMENT (RBAC)
+# ==========================================
+
+@router.get("/team")
+def list_company_team(
+    current_user: User = Depends(RoleChecker(["recruiter"])),
+    db: Session = Depends(get_db)
+):
+    """List all recruiter seats for the caller's company."""
+    _, company = require_company_access(db, current_user, require_verified=False)
+    members = db.query(CompanyUser).filter(CompanyUser.company_id == company.id).order_by(CompanyUser.id.asc()).all()
+    out = []
+    for m in members:
+        u = db.query(User).filter(User.id == m.user_id).first()
+        out.append({
+            "id": m.id,
+            "user_id": m.user_id,
+            "full_name": u.username or u.email if u else "",
+            "email": u.email if u else "",
+            "company_role": get_effective_company_role(m),
+            "designation": m.designation,
+            "department": m.department,
+            "is_primary_contact": m.is_primary_contact,
+            "is_active": getattr(m, "is_active", True) is not False,
+            "joined_at": m.joined_at.isoformat() if m.joined_at else None,
+        })
+    return {"company_id": company.id, "company_name": company.name, "members": out}
+
+
+@router.post("/team")
+def add_company_team_member(
+    req: CompanyTeamMemberCreate,
+    current_user: User = Depends(RoleChecker(["recruiter"])),
+    db: Session = Depends(get_db)
+):
+    """Company Admin invites/adds a Hiring Manager, Interviewer, or Co-Admin to their company."""
+    from sqlalchemy import func
+    _, company = require_company_access(db, current_user, allowed_roles=["company_admin"], require_verified=False)
+
+    role_clean = (req.company_role or "interviewer").strip().lower()
+    if role_clean not in VALID_COMPANY_ROLES:
+        raise HTTPException(status_code=400, detail=f"Invalid company_role '{role_clean}'. Allowed: {sorted(VALID_COMPANY_ROLES)}")
+
+    email_clean = req.email.strip().lower()
+    if db.query(User).filter(func.lower(User.email) == email_clean).first():
+        raise HTTPException(status_code=400, detail=f"Email '{email_clean}' is already registered.")
+
+    validate_password_strength(req.password)
+
+    new_user = User(
+        email=email_clean,
+        username=req.full_name.strip(),
+        password_hash=hash_password(req.password),
+        role="recruiter",
+        is_active=True,
+    )
+    db.add(new_user)
+    db.flush()
+
+    member = CompanyUser(
+        user_id=new_user.id,
+        company_id=company.id,
+        company_role=role_clean,
+        designation=(req.designation or role_clean.replace("_", " ").title()).strip(),
+        department=(req.department or "").strip() or None,
+        is_primary_contact=False,
+        is_active=True,
+    )
+    db.add(member)
+    db.add(SystemAuditLog(
+        user_id=current_user.id,
+        user_email=current_user.email,
+        user_role=current_user.role,
+        action="COMPANY_TEAM_MEMBER_ADDED",
+        resource_type="CompanyUser",
+        resource_id=new_user.id,
+        new_value={"email": email_clean, "company_role": role_clean, "company_id": company.id},
+    ))
+    db.commit()
+    db.refresh(member)
+
+    return {
+        "id": member.id,
+        "user_id": new_user.id,
+        "full_name": new_user.username,
+        "email": new_user.email,
+        "company_role": member.company_role,
+        "designation": member.designation,
+        "department": member.department,
+        "is_active": member.is_active,
+    }
+
+
+@router.patch("/team/{member_id}")
+def update_company_team_member(
+    member_id: int,
+    req: CompanyTeamMemberUpdate,
+    current_user: User = Depends(RoleChecker(["recruiter"])),
+    db: Session = Depends(get_db)
+):
+    """Company Admin updates team member role, designation, department, or active state."""
+    _, company = require_company_access(db, current_user, allowed_roles=["company_admin"], require_verified=False)
+
+    member = db.query(CompanyUser).filter(CompanyUser.id == member_id, CompanyUser.company_id == company.id).first()
+    if not member:
+        raise HTTPException(status_code=404, detail="Team member not found in your company.")
+
+    if member.user_id == current_user.id and (
+        (req.is_active is False) or (req.company_role and req.company_role.strip().lower() != "company_admin")
+    ):
+        raise HTTPException(status_code=400, detail="Cannot deactivate or demote your own primary company_admin account.")
+
+    if req.company_role is not None:
+        r_clean = req.company_role.strip().lower()
+        if r_clean not in VALID_COMPANY_ROLES:
+            raise HTTPException(status_code=400, detail=f"Invalid company_role '{r_clean}'.")
+        member.company_role = r_clean
+    if req.designation is not None:
+        member.designation = req.designation.strip()
+    if req.department is not None:
+        member.department = req.department.strip()
+    if req.is_active is not None:
+        member.is_active = req.is_active
+        u = db.query(User).filter(User.id == member.user_id).first()
+        if u:
+            u.is_active = req.is_active
+
+    db.commit()
+    return {
+        "message": "Team member updated successfully",
+        "id": member.id,
+        "company_role": get_effective_company_role(member),
+        "is_active": member.is_active,
+    }
+
+
+@router.delete("/team/{member_id}")
+def deactivate_company_team_member(
+    member_id: int,
+    current_user: User = Depends(RoleChecker(["recruiter"])),
+    db: Session = Depends(get_db)
+):
+    """Company Admin deactivates a team member from their company."""
+    _, company = require_company_access(db, current_user, allowed_roles=["company_admin"], require_verified=False)
+    member = db.query(CompanyUser).filter(CompanyUser.id == member_id, CompanyUser.company_id == company.id).first()
+    if not member:
+        raise HTTPException(status_code=404, detail="Team member not found in your company.")
+    if member.user_id == current_user.id:
+        raise HTTPException(status_code=400, detail="Cannot remove your own admin seat.")
+    member.is_active = False
+    u = db.query(User).filter(User.id == member.user_id).first()
+    if u:
+        u.is_active = False
+    db.commit()
+    return {"message": "Team member deactivated successfully", "id": member.id}
 
 
 # ==========================================
@@ -125,8 +322,8 @@ def create_job_post(
     current_user: User = Depends(RoleChecker(["recruiter"])),
     db: Session = Depends(get_db)
 ):
-    """Create a new job post."""
-    company = _get_company_or_403(db, current_user)
+    """Create a new job post (Verified Company Admin or Hiring Manager only)."""
+    company = _get_company_or_403(db, current_user, allowed_roles=["company_admin", "hiring_manager"], require_verified=True)
     
     deadline = None
     if data.application_deadline:
@@ -230,7 +427,7 @@ def update_job_post(
     db: Session = Depends(get_db)
 ):
     """Update a job post."""
-    company = _get_company_or_403(db, current_user)
+    company = _get_company_or_403(db, current_user, allowed_roles=["company_admin", "hiring_manager"], require_verified=True)
     job = db.query(JobPost).filter(JobPost.id == job_id, JobPost.company_id == company.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job post not found")
@@ -259,7 +456,7 @@ def delete_job_post(
     db: Session = Depends(get_db)
 ):
     """Delete/archive a job post."""
-    company = _get_company_or_403(db, current_user)
+    company = _get_company_or_403(db, current_user, allowed_roles=["company_admin", "hiring_manager"], require_verified=True)
     job = db.query(JobPost).filter(JobPost.id == job_id, JobPost.company_id == company.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job post not found")
@@ -305,7 +502,7 @@ def trigger_ai_ranking(
     db: Session = Depends(get_db)
 ):
     """Trigger AI candidate ranking for a job post."""
-    company = _get_company_or_403(db, current_user)
+    company = _get_company_or_403(db, current_user, allowed_roles=["company_admin", "hiring_manager"], require_verified=True)
     job = db.query(JobPost).filter(JobPost.id == job_id, JobPost.company_id == company.id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job post not found")
@@ -326,7 +523,8 @@ def update_application_stage(
     db: Session = Depends(get_db)
 ):
     """Update an application's hiring pipeline stage."""
-    company = _get_company_or_403(db, current_user)
+    allowed = ["company_admin", "hiring_manager"] if data.stage in {"offer", "hired", "rejected"} else ["company_admin", "hiring_manager", "interviewer"]
+    company = _get_company_or_403(db, current_user, allowed_roles=allowed, require_verified=True)
     
     application = db.query(JobApplication).filter(JobApplication.id == application_id).first()
     if not application:

@@ -84,6 +84,16 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
             detail="Account is deactivated."
         )
 
+    if user.role in ("recruiter", "recruiter_manager", "company_hr"):
+        from app.models.company import CompanyUser
+        cu = db.query(CompanyUser).filter(CompanyUser.user_id == user.id).first()
+        if cu and getattr(cu, "is_active", True) is False:
+            log_security_audit_event(db, action="LOGIN", outcome="BLOCKED", user_id=user.id, email=user.email, role=user.role, ip_address=client_ip, user_agent=user_agent, details="Recruiter team seat deactivated")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recruiter seat has been deactivated by company administrator."
+            )
+
     # Reset lockout counters on successful authentication
     user.failed_login_attempts = 0
     user.locked_until = None
@@ -267,6 +277,8 @@ def register_recruiter(req: Dict, db: Session = Depends(get_db)):
     from app.models.company_code import CompanyRegistrationCode
     from app.models.log import Notification
 
+    from app.services.security_service import validate_password_strength
+
     full_name = req.get("full_name", "").strip()
     email_clean = req.get("email", "").strip().lower()
     password = req.get("password", "").strip()
@@ -274,6 +286,8 @@ def register_recruiter(req: Dict, db: Session = Depends(get_db)):
     designation = req.get("designation", "HR Manager").strip()
     industry = req.get("industry")
     company_website = req.get("company_website")
+    contact_email = (req.get("contact_email") or email_clean).strip().lower()
+    contact_phone = (req.get("contact_phone") or "").strip() or None
     code_input = req.get("company_registration_code", "").strip().upper()
 
     if not full_name or not email_clean or not password or not company_name:
@@ -281,6 +295,8 @@ def register_recruiter(req: Dict, db: Session = Depends(get_db)):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Full name, email, password, and company name are required."
         )
+
+    validate_password_strength(password)
 
     if not code_input:
         raise HTTPException(
@@ -307,14 +323,17 @@ def register_recruiter(req: Dict, db: Session = Depends(get_db)):
             detail=f"Email '{email_clean}' is already registered."
         )
 
-    # 3. Create Company (Marked as is_verified=False until Super Admin approves code)
+    # 3. Create Company (Marked as is_verified=False / pending until Super Admin approves)
     company = db.query(Company).filter(func.lower(Company.name) == company_name.lower()).first()
     if not company:
         company = Company(
             name=company_name,
             industry=industry,
             website=company_website,
-            is_verified=False,  # Requires Super Admin approval
+            contact_email=contact_email,
+            contact_phone=contact_phone,
+            is_verified=False,
+            verification_status="pending",
             is_active=True
         )
         db.add(company)
@@ -336,8 +355,10 @@ def register_recruiter(req: Dict, db: Session = Depends(get_db)):
     company_user = CompanyUser(
         user_id=user.id,
         company_id=company.id,
+        company_role="company_admin" if is_primary else "hiring_manager",
         designation=designation,
         is_primary_contact=is_primary,
+        is_active=True,
     )
     db.add(company_user)
 

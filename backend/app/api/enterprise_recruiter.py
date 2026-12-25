@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Response, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import List, Dict, Any, Optional
@@ -22,17 +22,14 @@ from app.schemas.enterprise_schema import (
 )
 from app.services.ai_recruiter_assistant import ai_recruiter_assistant
 from app.services.candidate_comparison_engine import candidate_comparison_engine
+from app.services.company_service import require_company_access
+from app.services.security_service import validate_and_save_upload_file
 
 router = APIRouter(prefix="/companies", tags=["Enterprise Recruiter Suite"])
 
 
-def get_recruiter_company(user: User, db: Session) -> Company:
-    comp_user = db.query(CompanyUser).filter(CompanyUser.user_id == user.id).first()
-    if not comp_user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recruiter company profile not found.")
-    company = db.query(Company).filter(Company.id == comp_user.company_id).first()
-    if not company:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Company entity not found.")
+def get_recruiter_company(user: User, db: Session, allowed_roles: Optional[List[str]] = None, require_verified: bool = False) -> Company:
+    _, company = require_company_access(db, user, allowed_roles=allowed_roles, require_verified=require_verified)
     return company
 
 
@@ -154,6 +151,7 @@ def compare_candidates_side_by_side(
     current_user: User = Depends(RoleChecker(["recruiter", "super_admin"])),
     db: Session = Depends(get_db)
 ):
+    get_recruiter_company(current_user, db, allowed_roles=["company_admin", "hiring_manager", "interviewer"], require_verified=True)
     if not req.student_ids:
         raise HTTPException(status_code=400, detail="At least one student ID is required for comparison.")
     return candidate_comparison_engine.compare_candidates(
@@ -182,7 +180,7 @@ def upload_company_document(
     current_user: User = Depends(RoleChecker(["recruiter", "super_admin"])),
     db: Session = Depends(get_db)
 ):
-    company = get_recruiter_company(current_user, db)
+    company = get_recruiter_company(current_user, db, allowed_roles=["company_admin", "hiring_manager"], require_verified=False)
     doc = CompanyDocument(
         company_id=company.id,
         created_by_user_id=current_user.id,
@@ -193,6 +191,36 @@ def upload_company_document(
         file_size_bytes=doc_in.file_size_bytes or 1024500
     )
     db.add(doc)
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+@router.post("/documents/upload", response_model=CompanyDocumentOut)
+async def upload_company_document_multipart(
+    file: UploadFile = File(...),
+    title: str = Form(...),
+    document_type: str = Form("Verification Document"),
+    version: str = Form("v1.0"),
+    current_user: User = Depends(RoleChecker(["recruiter", "super_admin"])),
+    db: Session = Depends(get_db)
+):
+    """Upload real verification or recruitment documents (PDF/DOCX/PNG/JPG/WEBP, max 10MB)."""
+    company = get_recruiter_company(current_user, db, allowed_roles=["company_admin", "hiring_manager"], require_verified=False)
+    file_url, _, file_size = await validate_and_save_upload_file(file, save_dir="static/documents")
+    doc = CompanyDocument(
+        company_id=company.id,
+        created_by_user_id=current_user.id,
+        title=title.strip(),
+        document_type=document_type.strip(),
+        file_url=file_url,
+        version=version.strip() or "v1.0",
+        file_size_bytes=file_size,
+        is_secured=True,
+    )
+    db.add(doc)
+    if document_type.lower().startswith("verif") and company.verification_status == "pending":
+        company.verification_status = "under_review"
     db.commit()
     db.refresh(doc)
     return doc
@@ -229,7 +257,7 @@ def create_talent_pool(
     current_user: User = Depends(RoleChecker(["recruiter", "super_admin"])),
     db: Session = Depends(get_db)
 ):
-    company = get_recruiter_company(current_user, db)
+    company = get_recruiter_company(current_user, db, allowed_roles=["company_admin", "hiring_manager"], require_verified=True)
     pool = TalentPool(
         company_id=company.id,
         created_by_user_id=current_user.id,
@@ -260,9 +288,13 @@ def submit_interview_feedback(
     current_user: User = Depends(RoleChecker(["recruiter", "super_admin"])),
     db: Session = Depends(get_db)
 ):
+    company = get_recruiter_company(current_user, db, allowed_roles=["company_admin", "hiring_manager", "interviewer"], require_verified=True)
     app = db.query(JobApplication).filter(JobApplication.id == fb_in.application_id).first()
     if not app:
         raise HTTPException(status_code=404, detail="Job application not found.")
+    job = db.query(JobPost).filter(JobPost.id == app.job_post_id).first()
+    if current_user.role != "super_admin" and (not job or job.company_id != company.id):
+        raise HTTPException(status_code=403, detail="Access denied: Application belongs to another company.")
 
     fb = InterviewFeedback(
         application_id=fb_in.application_id,

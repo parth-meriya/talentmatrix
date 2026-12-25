@@ -12,6 +12,7 @@ from app.models.company import Company, CompanyUser, JobPost, JobApplication
 from app.models.enterprise import DigitalOffer
 from app.schemas.enterprise_schema import DigitalOfferCreate, DigitalOfferOut
 from app.services.automation_engine import automation_engine
+from app.services.company_service import require_company_access
 
 router = APIRouter(prefix="/offers", tags=["Digital Offer Acceptance"])
 
@@ -22,9 +23,12 @@ def issue_digital_offer(
     current_user: User = Depends(RoleChecker(["recruiter", "super_admin"])),
     db: Session = Depends(get_db)
 ):
+    _, company = require_company_access(db, current_user, allowed_roles=["company_admin", "hiring_manager"], require_verified=True)
     app = db.query(JobApplication).filter(JobApplication.id == offer_in.application_id).first()
     if not app:
         raise HTTPException(status_code=404, detail="Job application not found.")
+    if current_user.role != "super_admin" and (not app.job_post or app.job_post.company_id != company.id):
+        raise HTTPException(status_code=403, detail="Access denied: Cannot issue offer for another company's applicant.")
 
     existing = db.query(DigitalOffer).filter(DigitalOffer.application_id == app.id).first()
     if existing:

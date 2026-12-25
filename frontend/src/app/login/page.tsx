@@ -4,11 +4,20 @@ import React, { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/services/api";
 
+const DEMO_PRESETS = {
+  student: { label: "Student Portal", identifier: "EN101", password: "password123", inputType: "text", placeholder: "e.g., EN101", fieldLabel: "Enrollment Number" },
+  institute: { label: "Institute Admin", identifier: "inst_admin@technology.edu", password: "password123", inputType: "email", placeholder: "e.g., inst_admin@technology.edu", fieldLabel: "Email Address" },
+  recruiter: { label: "Recruiter Portal", identifier: "recruiter@techcorp.com", password: "password123", inputType: "email", placeholder: "e.g., recruiter@techcorp.com", fieldLabel: "Email Address" },
+  super_admin: { label: "Super Admin", identifier: "admin@talentmatrix.com", password: "password123", inputType: "email", placeholder: "e.g., admin@talentmatrix.com", fieldLabel: "Email Address" },
+} as const;
+
+type LoginRoleKey = keyof typeof DEMO_PRESETS;
+
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "register" | "recruiter_register">("login");
-  const [isStudent, setIsStudent] = useState(true);
-  const [identifier, setIdentifier] = useState(""); // Email or Enrollment
-  const [password, setPassword] = useState("password123");
+  const [loginRole, setLoginRole] = useState<LoginRoleKey>("student");
+  const [identifier, setIdentifier] = useState<string>(DEMO_PRESETS.student.identifier); // Email or Enrollment
+  const [password, setPassword] = useState<string>(DEMO_PRESETS.student.password);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -145,36 +154,31 @@ export default function LoginPage() {
         </div>
 
         {mode === "login" && (
-          /* Toggle Login Role */
-          <div className="flex bg-slate-950/60 p-1 rounded-lg mb-5 border border-slate-800 text-xs font-semibold">
-            <button
-              onClick={() => {
-                setIsStudent(true);
-                setIdentifier("");
-                setError(null);
-              }}
-              className={`flex-1 py-1.5 rounded transition-all ${
-                isStudent
-                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              Student Portal
-            </button>
-            <button
-              onClick={() => {
-                setIsStudent(false);
-                setIdentifier("");
-                setError(null);
-              }}
-              className={`flex-1 py-1.5 rounded transition-all ${
-                !isStudent
-                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              Institute Admin
-            </button>
+          /* Toggle Login Role with Pre-filled Demo Credentials */
+          <div className="grid grid-cols-2 gap-1.5 bg-slate-950/60 p-1.5 rounded-xl mb-5 border border-slate-800 text-xs font-semibold">
+            {(Object.keys(DEMO_PRESETS) as LoginRoleKey[]).map((roleKey) => {
+              const preset = DEMO_PRESETS[roleKey];
+              const active = loginRole === roleKey;
+              return (
+                <button
+                  key={roleKey}
+                  type="button"
+                  onClick={() => {
+                    setLoginRole(roleKey);
+                    setIdentifier(preset.identifier);
+                    setPassword(preset.password);
+                    setError(null);
+                  }}
+                  className={`py-2 px-2 rounded-lg transition-all cursor-pointer ${
+                    active
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm"
+                      : "text-slate-400 hover:text-slate-200 border border-transparent"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -195,14 +199,14 @@ export default function LoginPage() {
             <>
               <div>
                 <label className="block text-slate-300 text-xs font-semibold uppercase tracking-wider mb-1.5">
-                  {isStudent ? "Enrollment Number" : "Email Address"}
+                  {DEMO_PRESETS[loginRole].fieldLabel}
                 </label>
                 <input
-                  type={isStudent ? "text" : "email"}
+                  type={DEMO_PRESETS[loginRole].inputType}
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder={isStudent ? "e.g., EN101" : "e.g., admin@technology.edu"}
+                  placeholder={DEMO_PRESETS[loginRole].placeholder}
                   className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 transition-all placeholder-slate-600"
                 />
               </div>
