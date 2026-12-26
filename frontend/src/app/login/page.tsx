@@ -98,9 +98,8 @@ export default function LoginPage() {
 
       <div className="w-full max-w-md bg-slate-900/60 backdrop-blur-xl border border-slate-800 rounded-3xl p-8 shadow-2xl relative z-10">
         <div className="text-center mb-6">
-          <img src="/logo.png" alt="TalentMatrix Logo" className="w-12 h-12 mx-auto mb-3 object-contain drop-shadow-md" />
-          <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400 tracking-tight">
-            TalentMatrix
+          <h1 className="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400 tracking-tight">
+            TalentMatrix AI
           </h1>
           <p className="text-slate-400 text-xs mt-1.5">
             Production-Ready AI Placement & Assessment Platform

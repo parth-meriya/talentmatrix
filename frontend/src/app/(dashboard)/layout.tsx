@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { getImageUrl } from "@/services/api";
 
 import GlobalSearchModal from "@/components/GlobalSearchModal";
 
@@ -93,14 +92,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       
       {/* Sidebar for Desktop */}
       <aside className="hidden md:flex md:w-64 md:flex-col bg-slate-900 border-r border-slate-800">
-        <div className="flex items-center gap-2.5 h-16 px-5 border-b border-slate-800">
-          <img
-            src={user?.institute_logo ? getImageUrl(user.institute_logo) : "/logo.png"}
-            alt="TalentMatrix Logo"
-            className="h-8 w-8 object-contain rounded-xl bg-slate-950 p-1 border border-slate-800 shrink-0 shadow-sm"
-          />
-          <span className="text-base font-extrabold tracking-tight text-white truncate">
-            TalentMatrix <span className="text-emerald-400 text-xs font-mono">AI</span>
+        <div className="flex items-center h-16 px-5 border-b border-slate-800">
+          <span className="text-xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400 truncate">
+            TalentMatrix AI
           </span>
         </div>
 
@@ -212,12 +206,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         }`}
       >
         <div className="flex items-center justify-between gap-3 h-16 px-6 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-8 flex items-center justify-center rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-black">
-              TM
-            </div>
-            <span className="text-lg font-bold tracking-tight text-white">TalentMatrix</span>
-          </div>
+          <span className="text-xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">
+            TalentMatrix AI
+          </span>
           <button
             onClick={() => setMobileMenuOpen(false)}
             className="text-slate-400 hover:text-white text-lg cursor-pointer"
